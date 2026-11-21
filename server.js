@@ -193,6 +193,15 @@ function scoreOf(m) {
   return m.user_rate != null ? String(m.user_rate) : '';
 }
 
+/** Compact view count like Shinigami shows it: 375.8K / 3.9K / 1.2M */
+function fmtViews(n) {
+  const v = Number(n);
+  if (!v || isNaN(v)) return '';
+  if (v >= 1e6) return (v / 1e6).toFixed(1).replace(/\.0$/, '') + 'M';
+  if (v >= 1e3) return (v / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
+  return String(v);
+}
+
 /** Indonesian short relative time, e.g. "3 jam" / "5 mnt" / "8 Sep" (fits card chips) */
 function relTime(iso) {
   if (!iso) return '';
@@ -242,7 +251,8 @@ function mapChapter(c) {
     slug: c.chapter_id,
     date: relTime(raw),
     rdate: fmtRDate(raw),
-    thumb: t && !t.endsWith('/default.jpg') ? t : ''
+    thumb: t && !t.endsWith('/default.jpg') ? t : '',
+    ts: Date.parse(raw) || 0
   };
 }
 
@@ -739,8 +749,10 @@ app.get('/api/manga/:slug', async (req, res) => {
       title: m.title,
       altTitle: m.alternative_title || '',
       img: coverOf(m),
+      banner: m.cover_image_url || m.cover_portrait_url || '',
       synopsis: m.description || '',
       score: scoreOf(m),
+      views: fmtViews(m.view_count),
       status: STATUS_MAP[m.status] || '',
       type: typeOf(m),
       author: (m.taxonomy?.Author || []).map(a => a.name).join(', '),

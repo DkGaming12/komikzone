@@ -159,6 +159,7 @@ window.addEventListener('popstate', routeFromPath);
 /* ── Vector icons (Lucide-style, stroke=currentColor) ── */
 const ICONS = {
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  hash: '<path d="M4 9h16"/><path d="M4 15h16"/><path d="M10 3 8 21"/><path d="M16 3l-2 18"/>',
   calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
   home: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
   search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
@@ -1148,52 +1149,36 @@ async function openDetail(slug) {
     <div class="d-hero">
       <div class="d-bg" style="background-image:url('${esc(d.img || '')}')"></div>
       <div class="d-fog"></div>
-      <div class="d-wrap">
-        <img class="d-cover" src="${esc(d.img || '')}" alt="${esc(d.title)}" loading="lazy"
+      <div class="d-wrap2">
+        <img class="d-banner" src="${esc(d.banner || d.img || '')}" alt="${esc(d.title)}" loading="lazy"
           onerror="this.onerror=null;this.style.display='none'">
-        <div class="d-info">
-          <h1 class="d-title">${esc(d.title)}</h1>
-          ${d.altTitle ? `<div class="d-alt">${esc(d.altTitle)}</div>` : ''}
-          <div class="d-tags">
-            ${d.type ? `<span class="tag t-${esc(d.type.toLowerCase())}">${esc(d.type)}</span>` : ''}
-            ${d.status ? `<span class="tag ${d.status.toLowerCase().includes('ongoing') ? 't-on' : 't-end'}">${esc(d.status)}</span>` : ''}
-            ${(d.genres || []).slice(0, 3).map(g => `<span class="tag t-genre">${esc(g)}</span>`).join('')}
-          </div>
-          <div class="d-stats">
-            ${d.score ? `<div class="d-stat"><div class="d-val sc" style="color:${scCol}">★ ${esc(d.score)}</div><div class="d-lbl-s">Score</div></div>` : ''}
-            ${(d.chapters || []).length ? `<div class="d-stat"><div class="d-val">${d.chapters.length}</div><div class="d-lbl-s">Chapter</div></div>` : ''}
-          </div>
-          <div class="d-btns">
-            <button class="btn-primary" id="d-read-btn"></button>
-            <button class="btn-ghost" id="d-latest-btn">Baca Chapter Terbaru</button>
-            <button class="btn-ghost" id="d-bm-btn" title="Simpan ke Library">${ic('bookmark')}</button>
-            <button class="btn-ghost btn-icon" id="d-share-btn" title="Bagikan komik ini">${ic('upload')}</button>
-          </div>
+        <h1 class="d-title">${esc(d.title)}</h1>
+        ${d.altTitle ? `<div class="d-alt">${esc(d.altTitle)}</div>` : ''}
+        <div class="d-meta">${d.type ? `<span>${esc(d.type)}</span>` : ''}${d.type && d.status ? '<span class="d-meta-sep">/</span>' : ''}${d.status ? `<span>${esc(d.status)}</span>` : ''}</div>
+        <div class="d-stats">
+          ${d.score ? `<div class="d-stat"><div class="d-val sc" style="color:${scCol}">${esc(d.score)}</div><div class="d-lbl-s">Rating</div></div>` : ''}
+          ${(d.chapters || []).length ? `<div class="d-stat"><div class="d-val">${d.chapters.length}</div><div class="d-lbl-s">Chapter</div></div>` : ''}
+          ${d.views ? `<div class="d-stat"><div class="d-val">${esc(d.views)}</div><div class="d-lbl-s">Views</div></div>` : ''}
+        </div>
+        <div class="d-actions">
+          <button class="btn-primary" id="d-read-btn"></button>
+          <button class="btn-ghost" id="d-notif-btn"></button>
+          <button class="btn-ghost" id="d-bm-btn" title="Simpan ke Library"></button>
+          <button class="btn-ghost" id="d-share-btn" title="Bagikan komik ini">${ic('upload')} Bagikan</button>
+        </div>
+        <p class="d-syn">${esc(syn)}</p>
+        <button class="d-detailbar" id="d-detail-toggle">${ic('hash')} Detail Komik</button>
+        <div class="d-card d-detail hidden" id="d-detail-panel">
+          ${dRow('Tipe', d.type)}
+          ${dRow('Status', d.status)}
+          ${dRow('Author', d.author)}
+          ${dRow('Score', d.score)}
+          ${(d.genres || []).length ? `<div class="d-genre-tags">${d.genres.map(g => `<span class="d-gtag" data-gslug="${esc(g.toLowerCase().replace(/\s+/g, '-'))}" data-gname="${esc(g)}">${esc(g)}</span>`).join('')}</div>` : ''}
         </div>
       </div>
     </div>
 
     ${adBlock(2)}
-
-    <div class="d-body">
-      <div>
-        <div class="d-synopsis"><h3>Sinopsis</h3><p>${esc(syn)}</p></div>
-        ${(d.genres || []).length ? `
-        <div class="d-genre-tags">
-          ${d.genres.map(g => `<span class="d-gtag" data-gslug="${esc(g.toLowerCase().replace(/\s+/g, '-'))}" data-gname="${esc(g)}">${esc(g)}</span>`).join('')}
-        </div>` : ''}
-      </div>
-      <div class="d-card">
-        <h3>Informasi</h3>
-        ${dRow('Tipe', d.type)}
-        ${dRow('Status', d.status)}
-        ${dRow('Author', d.author)}
-        ${dRow('Score', d.score)}
-      </div>
-    </div>
-
-    <!-- Slot iklan -->
-    ${adBlock(1)}
 
     <!-- Chapter list -->
     <div class="ch-section" id="ch-section">
@@ -1220,9 +1205,12 @@ async function openDetail(slug) {
   // Tombol utama: "Lanjut Baca" bila pengunjung punya riwayat, selain itu
   // "Baca Chapter Awal". Tombol kedua selalu "Baca Chapter Terbaru".
   const readBtn = $('d-read-btn');
-  const latestBtn = $('d-latest-btn');
+  const notifBtn = $('d-notif-btn');
   const bmBtn = $('d-bm-btn');
   const shareBtn = $('d-share-btn');
+  const detailToggle = $('d-detail-toggle');
+  const detailPanel = $('d-detail-panel');
+  if (detailToggle && detailPanel) detailToggle.onclick = () => detailPanel.classList.toggle('hidden');
   if (shareBtn) shareBtn.onclick = async () => {
     const shareData = {
       title: d.title,
@@ -1246,6 +1234,24 @@ async function openDetail(slug) {
   bmBtn.innerHTML = isBm ? ic('check') + ' Tersimpan' : ic('bookmark') + ' Simpan Favorit';
   if (isBm) bmBtn.classList.add('active-bm');
 
+  // Notif update per seri: aktif bila seri ini tersimpan & tidak dibisukan
+  const refreshNotifBtn = () => {
+    if (!notifBtn) return;
+    const on = isBm && !getNotifMuted().includes(slug);
+    notifBtn.innerHTML = ic('bell') + (on ? ' Notif aktif' : ' Notif mati');
+    notifBtn.classList.toggle('off', !on);
+  };
+  refreshNotifBtn();
+  if (notifBtn) notifBtn.onclick = () => {
+    if (!isBm) { showToast('Simpan Favorit dulu untuk menerima notif update', 2400); return; }
+    const muted = getNotifMuted();
+    const i = muted.indexOf(slug);
+    if (i >= 0) { muted.splice(i, 1); showToast('Notif update diaktifkan', 2000); }
+    else { muted.push(slug); showToast('Notif update dimatikan untuk komik ini', 2000); }
+    setNotifMuted(muted);
+    refreshNotifBtn();
+  };
+
   bmBtn.onclick = () => {
     let list = getBms();
     if (isBm) {
@@ -1261,13 +1267,13 @@ async function openDetail(slug) {
     }
     isBm = !isBm;
     try { localStorage.setItem('kz_bookmarks', JSON.stringify(list)); } catch {}
+    refreshNotifBtn();
   };
   const chaptersArr = d.chapters || [];
   if (!chaptersArr.length) {
     readBtn.textContent = 'Tidak Ada Chapter';
     readBtn.disabled = true;
     readBtn.style.opacity = '.4';
-    latestBtn.style.display = 'none';
   } else {
     const hist = getHistory().find(x => x.mangaSlug === slug);
     const hIdx = hist ? chaptersArr.findIndex(c => c.slug === hist.chapterSlug) : -1;
@@ -1282,12 +1288,11 @@ async function openDetail(slug) {
       readBtn.innerHTML = ic('book') + ' Baca Chapter Awal';
       readBtn.onclick = () => openReader(chaptersArr[chaptersArr.length - 1].slug, d.title);
     }
-    latestBtn.onclick = () => openReader(chaptersArr[0].slug, d.title);
   }
   root.querySelectorAll('.d-gtag').forEach(t => t.addEventListener('click', () =>
     loadGenre(t.dataset.gslug, t.dataset.gname, 1)));
 
-  _curChapters = (d.chapters || []).map(c => ({ slug: c.slug, title: c.title, date: c.date }));
+  _curChapters = (d.chapters || []).map(c => ({ slug: c.slug, title: c.title, date: c.date, rdate: c.rdate, thumb: c.thumb, ts: c.ts }));
   _curTitle = d.title;
   _curImg = d.img;
   _curMangaSlug = slug;
@@ -1329,7 +1334,7 @@ async function deepenDetailChapters(slug, d) {
     if (_curMangaSlug !== slug || !$('ch-list')) return;
     if (!nd?.chapters?.length) { if (++stale >= 2) return; continue; }
     const merged = new Map();
-    for (const c of nd.chapters) merged.set(c.slug, { slug: c.slug, title: c.title, date: c.date, rdate: c.rdate, thumb: c.thumb });
+    for (const c of nd.chapters) merged.set(c.slug, { slug: c.slug, title: c.title, date: c.date, rdate: c.rdate, thumb: c.thumb, ts: c.ts });
     for (const c of _curChapters) if (!merged.has(c.slug)) merged.set(c.slug, c);
     const arr = [...merged.values()].sort((a, b) => (numOf(b) ?? 0) - (numOf(a) ?? 0));
     if (arr.length <= _curChapters.length) { if (++stale >= 2) return; continue; }
@@ -1338,16 +1343,12 @@ async function deepenDetailChapters(slug, d) {
     $('ch-list').innerHTML = buildChapterList(_curChapters, { slug, title: d.title, img: d.img });
     markDownloadedButtons();
     // Perbaiki tombol baca + angka statistik mengikuti daftar yang membesar
-    const readBtn = $('d-read-btn'), latestBtn = $('d-latest-btn');
+    const readBtn = $('d-read-btn');
     if (readBtn && (readBtn.disabled || (readBtn.textContent || '').includes('Baca Chapter Awal'))) {
       readBtn.disabled = false;
       readBtn.style.opacity = '';
       readBtn.innerHTML = ic('book') + ' Baca Chapter Awal';
       readBtn.onclick = () => openReader(_curChapters[_curChapters.length - 1].slug, d.title);
-    }
-    if (latestBtn) {
-      latestBtn.style.display = '';
-      latestBtn.onclick = () => openReader(_curChapters[0].slug, d.title);
     }
     document.querySelectorAll('#detail-root .d-stat').forEach(st => {
       if ((st.querySelector('.d-lbl-s')?.textContent || '') === 'Chapter') {
@@ -1420,9 +1421,10 @@ function renderChItems() {
   const thumbErr = img ? `this.onerror=null;this.src='${esc(img)}'` : `this.style.visibility='hidden'`;
   const item = (c) => {
     const src = c.thumb || `${PROXY}/api/chapter-thumb/${c.slug}`;
+    const isNew = c.ts && (Date.now() - c.ts < 2 * 24 * 3600 * 1000);
     return `
     <div class="ch-item" data-ch="${esc(c.slug)}">
-      <img class="ch-thumb" src="${esc(src)}" alt="" loading="lazy" onerror="${thumbErr}">
+      <span class="ch-thumb-wrap"><img class="ch-thumb" src="${esc(src)}" alt="" loading="lazy" onerror="${thumbErr}">${isNew ? '<span class="ch-badge">Baru</span>' : ''}</span>
       <div class="ch-txt">
         <span class="ch-num">${esc(c.title || 'Chapter')}</span>
         <span class="ch-date">${c.rdate ? 'Rilis ' + esc(c.rdate) : esc(c.date || '')}</span>
@@ -2415,6 +2417,8 @@ $('off-clear-all')?.addEventListener('click', async () => {
 const getBmsGlobal = () => { try { return JSON.parse(localStorage.getItem('kz_bookmarks')) || []; } catch { return []; } };
 const getNotifSeen = () => { try { return JSON.parse(localStorage.getItem('kz_notif_seen')) || {}; } catch { return {}; } };
 const setNotifSeen = (o) => { try { localStorage.setItem('kz_notif_seen', JSON.stringify(o)); } catch {} };
+const getNotifMuted = () => { try { return JSON.parse(localStorage.getItem('kz_notif_mute')) || []; } catch { return []; } };
+const setNotifMuted = (a) => { try { localStorage.setItem('kz_notif_mute', JSON.stringify(a)); } catch {} };
 
 let notifUpdates = [];
 
@@ -2449,6 +2453,7 @@ async function checkNotif() {
   const bms = getBmsGlobal();
   if (!bms.length) { notifUpdates = []; renderNotifBadge(); renderNotifList(); return; }
   const seen = getNotifSeen();
+  const muted = getNotifMuted();
   const firstRun = !localStorage.getItem('kz_notif_init');
   const newSeen = { ...seen };
   let seenChanged = false;
@@ -2466,7 +2471,13 @@ async function checkNotif() {
         // inisialisasi / bookmark baru: anggap sudah dilihat, jangan notif
         if (newSeen[item.slug] !== item.chSlug) { newSeen[item.slug] = item.chSlug; seenChanged = true; }
       } else if (seen[item.slug] !== item.chSlug) {
-        updates.push({ slug: item.slug, title: bm.title, img: bm.img, chTitle: item.chTitle, chSlug: item.chSlug, date: item.date });
+        if (muted.includes(item.slug)) {
+          // seri dibisukan dari halaman detailnya: catat sebagai sudah
+          // dilihat agar tidak menumpuk, tapi jangan tampilkan notif
+          if (newSeen[item.slug] !== item.chSlug) { newSeen[item.slug] = item.chSlug; seenChanged = true; }
+        } else {
+          updates.push({ slug: item.slug, title: bm.title, img: bm.img, chTitle: item.chTitle, chSlug: item.chSlug, date: item.date });
+        }
       }
     }
     if (firstRun) { try { localStorage.setItem('kz_notif_init', '1'); } catch {} seenChanged = true; }
