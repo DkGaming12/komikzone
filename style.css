@@ -5178,7 +5178,8 @@ body.in-reader .reader-floatnav.rfn-hidden {
   width: 100%;
 }
 .d-banner {
-  width: min(320px, 78%);
+  width: 100%;
+  max-width: 440px;
   aspect-ratio: 16 / 9;
   object-fit: cover;
   border-radius: 14px;
