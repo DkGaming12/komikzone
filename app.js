@@ -3219,7 +3219,9 @@ window.addEventListener('appinstalled', () => {
     const pct = next ? Math.min(100, Math.round((pts - cur.min) / (next.min - cur.min) * 100)) : 100;
     return { pts, rank: cur.r, next, pct, left: next ? next.min - pts : 0 };
   }
-  const TIER_COLORS = { Common: '#9ca3af', Rare: '#38bdf8', Epic: '#a78bfa', Legendary: '#f59e0b', Mythical: '#f472b6' };
+  const TIER_COLORS = { Common: '#94a3b8', Rare: '#c4b5fd', Epic: '#fbbf24', Legendary: '#e8eaf0', Mythical: '#c4b5fd' };
+  const TIER_BOX = { Common: ['#2f6bff', '#1d4ed8'], Rare: ['#8b5cf6', '#6d28d9'], Epic: ['#fbbf24', '#f59e0b'], Legendary: ['#ffffff', '#c9ccd6'], Mythical: ['#4c1d95', '#1e1033'] };
+  const TIER_DARK_GLYPH = { Epic: true, Legendary: true };
   const typeShare = (ctx, type) => { const t = ctx.bookmarks.length; return t >= 5 && ctx.bookmarks.filter(b => (b.type || '') === type).length / t >= 0.6; };
   const IC_TARGET = '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>';
   const IC_BM = '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>';
@@ -3345,12 +3347,7 @@ window.addEventListener('appinstalled', () => {
         <div class="pf-aura-sub"><span>${aura.next ? `${aura.left} aura lagi buat naik ke ${esc(aura.next.r === 'National Level' ? 'National Level' : 'Hunter ' + aura.next.r)}` : 'Kamu sudah di peringkat tertinggi. Luar biasa!'}</span><span class="pf-aura-chev">›</span></div>
       </div>
     </div>
-    <div class="pf-sec-title">LENCANA</div>
-    <div class="pf-badges">
-      ${(() => { const earned = isOwner ? BADGES : BADGES.filter(b => b.test(bctx)); const all = [...(isOwner ? SPECIAL_BADGES.map(b => ({ ...b, tile: b.g })) : []), ...earned.map(b => ({ ...b, tile: ['#3a7bfd', '#2563eb'] }))]; return all.length
-        ? all.map(b => `<div class="pf-badge got" title="${esc(b.desc)}"><span class="pf-badge-ic" style="background:linear-gradient(135deg,${b.tile[0]},${b.tile[1]})">${ico(b.icon)}</span><span class="pf-badge-name">${esc(b.name)}</span></div>`).join('')
-        : `<div class="pf-no-badge">Belum ada lencana — mulai baca buat dapetin lencanamu</div>`; })()}
-    </div>
+    ${(() => { const earned = isOwner ? BADGES : BADGES.filter(b => b.test(bctx)); const all = [...(isOwner ? SPECIAL_BADGES.map(b => ({ ...b, tile: b.g, dark: false })) : []), ...earned.map(b => ({ ...b, tile: TIER_BOX[b.tier], dark: !!TIER_DARK_GLYPH[b.tier] }))]; if (!all.length) return ''; return `<div class="pf-sec-title">LENCANA</div><div class="pf-badges">${all.map(b => `<div class="pf-badge got" title="${esc(b.desc)}"><span class="pf-badge-ic" style="background:linear-gradient(135deg,${b.tile[0]},${b.tile[1]})${b.dark ? ';color:#171205' : ''}">${ico(b.icon)}</span><span class="pf-badge-name">${esc(b.name)}</span></div>`).join('')}</div>`; })()}
     <div class="pf-tabs">
       <button class="pf-tab ${pfTab === 'bookmark' ? 'active' : ''}" data-pftab="bookmark">Bookmark</button>
       <button class="pf-tab ${pfTab === 'riwayat' ? 'active' : ''}" data-pftab="riwayat">Riwayat</button>
@@ -3573,8 +3570,8 @@ window.addEventListener('appinstalled', () => {
     const FILTERS = [['all', 'Semua'], ['mine', 'Punyaku'], ['Common', 'Common'], ['Rare', 'Rare'], ['Epic', 'Epic'], ['Legendary', 'Legendary']];
     const GROUPS = ['Hunter', 'Librarian', 'Adventurer', 'Pembaca', 'Pertama Kali', 'Spesial'];
     const visible = BADGES.filter(b => auraFilter === 'all' ? true : auraFilter === 'mine' ? isEarned(b) : b.tier === auraFilter);
-    const tile = b => { const got = isEarned(b); return `<div class="au-badge ${got ? 'got' : 'lock'}">
-      <span class="au-badge-ic" ${got ? `style="background:linear-gradient(135deg,${b.g[0]},${b.g[1]})"` : ''}>${ico(b.icon)}</span>
+    const tile = b => { const got = isEarned(b); const box = TIER_BOX[b.tier]; return `<div class="au-badge ${got ? 'got' : 'lock'} t-${b.tier.toLowerCase()}" data-aubadge="${b.id}" role="button" tabindex="0">
+      <span class="au-badge-ic" style="background:linear-gradient(135deg,${box[0]},${box[1]})${TIER_DARK_GLYPH[b.tier] ? ';color:#171205' : ''}">${ico(b.icon)}</span>
       <span class="au-badge-name">${esc(b.name)}</span>
       <span class="au-badge-tier" style="color:${TIER_COLORS[b.tier]}">${esc(b.tier)}</span>
       <span class="au-badge-desc">${esc(b.desc)}</span>
@@ -3600,9 +3597,31 @@ window.addEventListener('appinstalled', () => {
     </div>
     <div class="pf-sec-title">LENCANA — KAMU PUNYA ${earnedCount} DARI ${BADGES.length}</div>
     <div class="au-filters">${FILTERS.map(f => `<button class="au-fchip ${auraFilter === f[0] ? 'on' : ''}" data-aufilter="${f[0]}">${f[1]}</button>`).join('')}</div>
+    <p class="au-hint">Ketuk lencana buat lihat detailnya</p>
     ${GROUPS.map(g => { const items = visible.filter(b => b.group === g); if (!items.length) return ''; return `<div class="au-group"><div class="au-group-title">${esc(g)} <span>${items.filter(isEarned).length}/${items.length}</span></div><div class="au-grid">${items.map(tile).join('')}</div></div>`; }).join('') || '<div class="pf-empty">Tidak ada lencana di filter ini.</div>'}
     `;
     root.querySelectorAll('[data-aufilter]').forEach(b => b.onclick = () => { auraFilter = b.dataset.aufilter; renderAuraPage(); });
+    root.querySelectorAll('[data-aubadge]').forEach(t => t.onclick = () => { const b = BADGES.find(x => x.id === t.dataset.aubadge); if (b) openBadgeDialog(b, isEarned(b)); });
+  }
+  function openBadgeDialog(b, got) {
+    document.getElementById('au-dlg')?.remove();
+    const box = TIER_BOX[b.tier];
+    const ov = document.createElement('div');
+    ov.className = 'pf-modal-ov';
+    ov.id = 'au-dlg';
+    ov.innerHTML = `<div class="pf-modal au-dlg">
+      <div class="au-dlg-ic" style="background:linear-gradient(135deg,${box[0]},${box[1]})${TIER_DARK_GLYPH[b.tier] ? ';color:#171205' : ''}">${ico(b.icon)}</div>
+      <div class="au-dlg-name">${esc(b.name)}</div>
+      <div class="au-dlg-tier" style="color:${TIER_COLORS[b.tier]}">${esc(b.tier)}</div>
+      <div class="au-dlg-status">${got ? 'Sudah didapat' : 'Belum didapat'}</div>
+      <p class="au-dlg-desc">${esc(b.desc)}</p>
+      <button class="pf-btn gold" id="au-dlg-close">Tutup</button>
+    </div>`;
+    document.body.appendChild(ov);
+    document.body.style.overflow = 'hidden';
+    const close = () => { ov.remove(); document.body.style.overflow = ''; };
+    ov.onclick = (e) => { if (e.target === ov) close(); };
+    document.getElementById('au-dlg-close').onclick = close;
   }
   window.__kzRenderProfile = () => { renderProfile(); renderSettings(); };
   window.__kzRenderAura = () => renderAuraPage();

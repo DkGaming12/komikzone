@@ -5596,3 +5596,25 @@ body.in-reader .reader-floatnav.rfn-hidden {
 .pf-badge-ic { width: 28px; height: 28px; border-radius: 8px; }
 .pf-badge-ic .ic { width: 16px; height: 16px; }
 .pf-badge-name { font-size: .93rem; font-weight: 600; }
+
+/* ─── LENCANA: WARNA TIER + ANIMASI ALA SHINIGAMI (HASIL CEK LANGSUNG) ─── */
+.au-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: .6rem; }
+.au-badge { padding: 1rem .5rem .8rem; cursor: pointer; }
+.au-badge-ic { width: 58px; height: 58px; border-radius: 16px; position: relative; overflow: hidden; }
+.au-badge-ic .ic { width: 28px; height: 28px; }
+.au-badge.lock { opacity: .72; }
+.au-badge.t-epic .au-badge-ic { box-shadow: 0 0 18px rgba(245, 158, 11, .45); }
+.au-badge.t-epic .au-badge-ic::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.55) 50%, transparent 70%); transform: translateX(-130%); animation: auShine 5s ease-in-out infinite; }
+@keyframes auShine { 0%, 70% { transform: translateX(-130%); } 88%, 100% { transform: translateX(130%); } }
+.au-badge.t-legendary .au-badge-ic { animation: auPulseW 3.4s ease-in-out infinite alternate; }
+@keyframes auPulseW { from { box-shadow: 0 0 8px rgba(255,255,255,.25); } to { box-shadow: 0 0 22px rgba(255,255,255,.55); } }
+.au-badge.t-mythical .au-badge-ic { animation: auPulseP 2.2s ease-in-out infinite alternate; }
+@keyframes auPulseP { from { box-shadow: 0 0 10px rgba(147,51,234,.45); } to { box-shadow: 0 0 26px rgba(147,51,234,.85); } }
+.au-hint { font-size: .8rem; opacity: .55; margin: -.4rem 0 .9rem; }
+.au-dlg { text-align: center; }
+.au-dlg-ic { width: 72px; height: 72px; border-radius: 18px; margin: 0 auto .7rem; display: flex; align-items: center; justify-content: center; color: #fff; }
+.au-dlg-ic .ic { width: 34px; height: 34px; }
+.au-dlg-name { font-size: 1.15rem; font-weight: 800; }
+.au-dlg-tier { font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; margin-top: .15rem; }
+.au-dlg-status { font-size: .85rem; opacity: .65; margin-top: .35rem; }
+.au-dlg-desc { font-size: .92rem; opacity: .8; margin: .6rem 0 1rem; }
