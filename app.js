@@ -2019,13 +2019,15 @@ const PAGE_CONTENT = {
   },
   'privacy': {
     title: 'Privacy Policy',
-    html: `<p>Privasi Anda penting bagi kami. Kebijakan ini menjelaskan bagaimana KomikZone menangani data Anda saat mengunjungi dan menggunakan situs kami.</p>
-<p><b>Data yang tidak kami kumpulkan:</b> KomikZone tidak mewajibkan pendaftaran atau login. Kami tidak mengumpulkan nama, alamat, nomor telepon, atau data identitas pribadi lainnya.</p>
-<p><b>Data yang tersimpan di perangkat Anda:</b> Fitur seperti "Terakhir Dibaca", daftar Library Favorit, preferensi tampilan, dan riwayat chapter disimpan sepenuhnya di perangkat Anda menggunakan <i>Local Storage</i> browser. Data ini <b>tidak pernah dikirimkan ke server kami</b> dan akan hilang jika Anda menghapus data browser atau cache perangkat.</p>
-<p><b>Analitik dan iklan pihak ketiga:</b> Untuk mengembangkan dan memelihara layanan, kami menggunakan layanan analitik serta mitra periklanan pihak ketiga. Pihak-pihak ini dapat menggunakan cookie untuk menganalisis trafik dan menampilkan iklan yang relevan. Penggunaan cookie tersebut diatur oleh kebijakan privasi masing-masing penyedia.</p>
-<p><b>Komentar:</b> Kolom komentar pada halaman chapter ditenagai oleh penyedia komentar pihak ketiga. Jika Anda meninggalkan komentar, data yang Anda masukkan dikelola oleh penyedia tersebut sesuai kebijakannya sendiri.</p>
-<p><b>Perubahan kebijakan:</b> Kebijakan privasi ini dapat diperbarui sewaktu-waktu mengikuti perkembangan situs. Perubahan akan berlaku sejak dipublikasikan di halaman ini, jadi kami menyarankan Anda meninjau halaman ini secara berkala.</p>
-<p>Jika Anda memiliki pertanyaan terkait privasi, hubungi kami melalui email: <a href="mailto:dknimelol@gmail.com">dknimelol@gmail.com</a>.</p>`
+    html: `<p><i>Terakhir diperbarui: 27 November 2026.</i></p>
+<p>Privasi Anda penting bagi kami. Kebijakan ini menjelaskan bagaimana KomikZone menangani data Anda saat mengunjungi dan menggunakan situs kami.</p>
+<p><b>Mode tamu (tanpa login):</b> Anda dapat membaca tanpa akun. Fitur seperti Terakhir Dibaca, Library, preferensi tampilan, dan riwayat chapter disimpan sepenuhnya di perangkat Anda menggunakan <i>Local Storage</i> browser dan <b>tidak dikirimkan ke server kami</b>.</p>
+<p><b>Masuk dengan Google (opsional):</b> Jika Anda memilih tombol "Masuk dengan Google", Google membagikan nama, alamat email, dan foto profil Anda kepada kami. Bersamaan dengan itu, data bacaan Anda — Library/bookmark, riwayat baca, statistik membaca, dan setelan notifikasi — disimpan di server kami dan dikaitkan dengan akun Anda agar tersinkron di semua perangkat Anda (misalnya saat berganti HP).</p>
+<p><b>Penggunaan data:</b> Data akun hanya dipakai untuk menyediakan fitur sinkronisasi dan menampilkan profil Anda di situs ini. Kami <b>tidak menjual</b> data Anda, tidak membagikannya ke pihak ketiga untuk pemasaran, dan tidak menggunakannya untuk iklan. Token sesi login disimpan di Local Storage perangkat Anda dan berlaku maksimal 30 hari.</p>
+<p><b>Hak Anda:</b> Anda dapat berhenti sinkronisasi kapan saja dengan tombol "Keluar". Untuk meminta penghapusan seluruh data akun Anda dari server kami, kirim email ke <a href="mailto:dknimelol@gmail.com">dknimelol@gmail.com</a> — permintaan akan kami proses maksimal 7 hari kerja.</p>
+<p><b>Konten komik:</b> KomikZone tidak menyimpan berkas komik di server sendiri; seluruh gambar dan isi chapter berasal dari sumber pihak ketiga, sebagaimana dijelaskan pada halaman Disclaimer.</p>
+<p><b>Perubahan kebijakan:</b> Kebijakan ini dapat diperbarui sewaktu-waktu; perubahan berlaku sejak dipublikasikan di halaman ini.</p>
+<p>Pertanyaan terkait privasi: <a href="mailto:dknimelol@gmail.com">dknimelol@gmail.com</a>.</p>`
   },
   'about': {
     title: 'About KomikZone',
@@ -2767,4 +2769,224 @@ window.addEventListener('appinstalled', () => {
       }
     }
   });
+})();
+
+/* ─────────────────────────────────────────────────────
+   AKUN GOOGLE + SINKRONISASI LIBRARY & RIWAYAT (27 Nov 2026)
+   Bookmark/riwayat selama ini hanya di localStorage HP. Bila pembaca
+   login "Masuk dengan Google", datanya disinkronkan ke server
+   (POST /api/auth/google, GET/PUT /api/sync) supaya aman walau ganti HP.
+   Tamu tetap lokal seperti biasa. Token sesi disimpan di kz_auth.
+───────────────────────────────────────────────────── */
+(function () {
+  const SYNC_KEYS = ['kz_bookmarks', 'kz_history', 'kz_read_stats', 'kz_ch_read', 'kz_notif_seen', 'kz_notif_mute'];
+  const rawSet = localStorage.setItem.bind(localStorage);
+  const rawRemove = localStorage.removeItem.bind(localStorage);
+  const rawGet = localStorage.getItem.bind(localStorage);
+  const parse = (k, dflt) => { try { const v = JSON.parse(rawGet(k)); return v == null ? dflt : v; } catch { return dflt; } };
+
+  let auth = null;
+  try { auth = JSON.parse(rawGet('kz_auth')); } catch { auth = null; }
+  let syncTimer = null;
+  let syncStatus = '';
+
+  const apiBase = () => (typeof PROXY !== 'undefined' ? PROXY : '');
+
+  function collectLocal() {
+    return {
+      bookmarks: parse('kz_bookmarks', []),
+      history: parse('kz_history', []),
+      readStats: parse('kz_read_stats', {}),
+      chRead: parseInt(rawGet('kz_ch_read') || '0') || 0,
+      notifSeen: parse('kz_notif_seen', {}),
+      notifMute: parse('kz_notif_mute', []),
+    };
+  }
+
+  function applyData(d) {
+    if (!d) return;
+    rawSet('kz_bookmarks', JSON.stringify(d.bookmarks || []));
+    rawSet('kz_history', JSON.stringify(d.history || []));
+    rawSet('kz_read_stats', JSON.stringify(d.readStats || {}));
+    rawSet('kz_ch_read', String(d.chRead || 0));
+    rawSet('kz_notif_seen', JSON.stringify(d.notifSeen || {}));
+    rawSet('kz_notif_mute', JSON.stringify(d.notifMute || []));
+    try { if (typeof renderLibrary === 'function') renderLibrary(); } catch { }
+    try { if (typeof renderHistory === 'function') renderHistory(); } catch { }
+  }
+
+  function mergeData(local, remote) {
+    if (!remote) return local;
+    const bm = new Map();
+    for (const b of (remote.bookmarks || [])) if (b && b.slug) bm.set(b.slug, b);
+    for (const b of (local.bookmarks || [])) if (b && b.slug) bm.set(b.slug, b);
+    const hs = new Map();
+    for (const h of (remote.history || [])) if (h && h.mangaSlug) hs.set(h.mangaSlug, h);
+    for (const h of (local.history || [])) {
+      if (!h || !h.mangaSlug) continue;
+      const old = hs.get(h.mangaSlug);
+      if (!old || (h.time || 0) >= (old.time || 0)) hs.set(h.mangaSlug, h);
+    }
+    const history = [...hs.values()].sort((a, b) => (b.time || 0) - (a.time || 0)).slice(0, 15);
+    const readStats = { ...(remote.readStats || {}) };
+    for (const [k, v] of Object.entries(local.readStats || {})) readStats[k] = Math.max(readStats[k] || 0, v || 0);
+    const notifSeen = { ...(remote.notifSeen || {}), ...(local.notifSeen || {}) };
+    const notifMute = [...new Set([...(remote.notifMute || []), ...(local.notifMute || [])])];
+    return {
+      bookmarks: [...bm.values()],
+      history,
+      readStats,
+      chRead: Math.max(local.chRead || 0, remote.chRead || 0),
+      notifSeen,
+      notifMute,
+    };
+  }
+
+  async function pushSync() {
+    if (!auth || !auth.token) return;
+    try {
+      const r = await fetch(`${apiBase()}/api/sync`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + auth.token },
+        body: JSON.stringify({ data: collectLocal() }),
+      });
+      if (r.status === 401) { doLogout(true); return; }
+      if (r.ok) { syncStatus = 'Tersinkron ✓'; renderAccount(); }
+    } catch { /* offline: sinkron lagi di perubahan berikutnya / login berikutnya */ }
+  }
+
+  function scheduleSync() {
+    if (!auth) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(pushSync, 1200);
+  }
+
+  localStorage.setItem = function (k, v) {
+    rawSet(k, v);
+    if (SYNC_KEYS.includes(k)) scheduleSync();
+  };
+  localStorage.removeItem = function (k) {
+    rawRemove(k);
+    if (SYNC_KEYS.includes(k)) scheduleSync();
+  };
+
+  async function pullMergePush() {
+    if (!auth || !auth.token) return;
+    try {
+      const r = await fetch(`${apiBase()}/api/sync`, { headers: { 'Authorization': 'Bearer ' + auth.token } });
+      if (r.status === 401) { doLogout(true); return; }
+      if (r.ok) {
+        const j = await r.json();
+        const merged = mergeData(collectLocal(), j.data);
+        applyData(merged);
+        await pushSync();
+        syncStatus = 'Tersinkron ✓';
+        renderAccount();
+      }
+    } catch { }
+  }
+
+  async function handleGoogleCredential(idToken) {
+    try {
+      const r = await fetch(`${apiBase()}/api/auth/google`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ credential: idToken }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || !j.token) { showToast('Login Google gagal, coba lagi ya', 2600); return; }
+      auth = { token: j.token, user: j.user };
+      rawSet('kz_auth', JSON.stringify(auth));
+      renderAccount();
+      showToast('Login berhasil — Library & riwayatmu sekarang tersinkron', 2800);
+      await pullMergePush();
+    } catch {
+      showToast('Login Google gagal, periksa koneksi', 2600);
+    }
+  }
+  // Dipakai GIS (web) dan jembatan native aplikasi Android (v1.4+).
+  window.__kzHandleGoogleCredential = handleGoogleCredential;
+
+  function doLogout(silent) {
+    auth = null;
+    rawRemove('kz_auth');
+    renderAccount();
+    if (!silent) showToast('Kamu sudah keluar. Data di HP ini tetap ada.', 2400);
+  }
+
+  function esc(t) {
+    return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  function renderAccount() {
+    const box = document.getElementById('kz-account');
+    if (!box) return;
+    if (auth && auth.user) {
+      const u = auth.user;
+      box.innerHTML = `<div class="kz-acc-card">
+        ${u.picture ? `<img src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : ''}
+        <div class="kz-acc-info">
+          <div class="kz-acc-name">${esc(u.name || 'Pembaca')}</div>
+          <div class="kz-acc-mail">${esc(u.email || '')}</div>
+          <div class="kz-acc-sync">${esc(syncStatus || 'Library & riwayat tersinkron ke akun Google')}</div>
+        </div>
+        <button class="kz-acc-btn ghost" id="kz-logout">Keluar</button>
+      </div>`;
+      const btn = document.getElementById('kz-logout');
+      if (btn) btn.onclick = () => doLogout(false);
+    } else {
+      box.innerHTML = `<div class="kz-acc-card">
+        <div class="kz-acc-note"><strong>Masuk dengan Google</strong> biar Library & riwayat bacamu tersimpan di akun — ganti HP pun tetap aman.</div>
+        <span id="kz-google-btn"></span>
+      </div>`;
+      initGoogleButton();
+    }
+  }
+
+  let gisStarted = false;
+  async function initGoogleButton() {
+    const holder = document.getElementById('kz-google-btn');
+    if (!holder) return;
+    const inApp = /KomikZoneAndroid/.test(navigator.userAgent);
+    if (inApp) {
+      if (window.KomikZoneNative && typeof window.KomikZoneNative.loginGoogle === 'function') {
+        holder.innerHTML = '<button class="kz-acc-btn" id="kz-native-login">Masuk dengan Google</button>';
+        document.getElementById('kz-native-login').onclick = () => window.KomikZoneNative.loginGoogle();
+      } else {
+        holder.innerHTML = '<button class="kz-acc-btn" id="kz-app-login-note">Masuk dengan Google</button>';
+        document.getElementById('kz-app-login-note').onclick = () =>
+          showToast('Login dari aplikasi aktif mulai versi berikutnya. Sementara, login lewat browser di komik-zone.vercel.app ya', 3400);
+      }
+      return;
+    }
+    try {
+      const cfg = await (await fetch(`${apiBase()}/api/auth/config`)).json();
+      if (!cfg.enabled || !cfg.clientId) { const card = holder.closest('.kz-acc-card'); if (card) card.style.display = 'none'; return; }
+      if (!gisStarted) {
+        gisStarted = true;
+        await new Promise((resolve, reject) => {
+          const sc = document.createElement('script');
+          sc.src = 'https://accounts.google.com/gsi/client';
+          sc.async = true; sc.defer = true;
+          sc.onload = resolve; sc.onerror = reject;
+          document.head.appendChild(sc);
+        });
+        google.accounts.id.initialize({
+          client_id: cfg.clientId,
+          callback: (resp) => { if (resp && resp.credential) handleGoogleCredential(resp.credential); },
+        });
+      }
+      holder.innerHTML = '';
+      google.accounts.id.renderButton(holder, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with' });
+    } catch { /* GIS gagal dimuat: kartu login disembunyikan */
+      const card = holder.closest('.kz-acc-card'); if (card) card.style.display = 'none';
+    }
+  }
+
+  function init() {
+    renderAccount();
+    if (auth) pullMergePush();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
 })();

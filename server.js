@@ -23,12 +23,12 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'", "https://www.googletagmanager.com"],
-      styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
-      imgSrc: ["'self'", "data:", "https://cdn.shinigami.gg", "https://assets.shngm.id", "https://api.shngm.io", "https://*.shinigami.asia"],
-      connectSrc: ["'self'", "https://api.shinigami.io"],
+      scriptSrc: ["'self'", "'unsafe-inline'", "https://www.googletagmanager.com", "https://accounts.google.com"],
+      styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://accounts.google.com"],
+      imgSrc: ["'self'", "data:", "https://cdn.shinigami.gg", "https://assets.shngm.id", "https://api.shngm.io", "https://*.shinigami.asia", "https://*.googleusercontent.com"],
+      connectSrc: ["'self'", "https://api.shinigami.io", "https://accounts.google.com"],
       fontSrc: ["'self'", "https://fonts.gstatic.com"],
-      frameSrc: ["'none'"],
+      frameSrc: ["https://accounts.google.com"],
       frameAncestors: ["'none'"], // Prevent iframe cloning
     },
   },
@@ -1017,6 +1017,26 @@ async function serveWithDynamicSEO(req, res, title, description, image) {
   }
 }
 
+/* ── Halaman Kebijakan Privasi statis (untuk Google OAuth branding) ── */
+const PRIVACY_HTML = `<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kebijakan Privasi — KomikZone</title>
+<style>body{background:#0d0b06;color:#e8e2d4;font-family:system-ui,sans-serif;max-width:760px;margin:0 auto;padding:2rem 1.2rem;line-height:1.65}a{color:#FFB400}h1{color:#FFB400;font-size:1.5rem}</style>
+</head><body><h1>Kebijakan Privasi KomikZone</h1>
+<p><i>Terakhir diperbarui: 27 November 2026.</i></p>
+<p>Privasi Anda penting bagi kami. Kebijakan ini menjelaskan bagaimana KomikZone menangani data Anda saat mengunjungi dan menggunakan situs kami.</p>
+<p><b>Mode tamu (tanpa login):</b> Anda dapat membaca tanpa akun. Fitur seperti Terakhir Dibaca, Library, preferensi tampilan, dan riwayat chapter disimpan sepenuhnya di perangkat Anda menggunakan <i>Local Storage</i> browser dan <b>tidak dikirimkan ke server kami</b>.</p>
+<p><b>Masuk dengan Google (opsional):</b> Jika Anda memilih tombol "Masuk dengan Google", Google membagikan nama, alamat email, dan foto profil Anda kepada kami. Bersamaan dengan itu, data bacaan Anda — Library/bookmark, riwayat baca, statistik membaca, dan setelan notifikasi — disimpan di server kami dan dikaitkan dengan akun Anda agar tersinkron di semua perangkat Anda (misalnya saat berganti HP).</p>
+<p><b>Penggunaan data:</b> Data akun hanya dipakai untuk menyediakan fitur sinkronisasi dan menampilkan profil Anda di situs ini. Kami <b>tidak menjual</b> data Anda, tidak membagikannya ke pihak ketiga untuk pemasaran, dan tidak menggunakannya untuk iklan. Token sesi login disimpan di Local Storage perangkat Anda dan berlaku maksimal 30 hari.</p>
+<p><b>Hak Anda:</b> Anda dapat berhenti sinkronisasi kapan saja dengan tombol "Keluar". Untuk meminta penghapusan seluruh data akun Anda dari server kami, kirim email ke <a href="mailto:dknimelol@gmail.com">dknimelol@gmail.com</a> — permintaan akan kami proses maksimal 7 hari kerja.</p>
+<p><b>Konten komik:</b> KomikZone tidak menyimpan berkas komik di server sendiri; seluruh gambar dan isi chapter berasal dari sumber pihak ketiga, sebagaimana dijelaskan pada halaman Disclaimer.</p>
+<p><b>Perubahan kebijakan:</b> Kebijakan ini dapat diperbarui sewaktu-waktu; perubahan berlaku sejak dipublikasikan di halaman ini.</p>
+<p>Pertanyaan terkait privasi: <a href="mailto:dknimelol@gmail.com">dknimelol@gmail.com</a>.</p>
+<p><a href="/">← Kembali ke KomikZone</a></p></body></html>`;
+app.get('/privasi', (req, res) => { res.type('html').send(PRIVACY_HTML); });
+app.get('/privacy', (req, res) => res.redirect(301, '/privasi'));
+
 /* ── SPA fallback with Dynamic SEO for sharing ── */
 app.get('/manga/:slug', async (req, res) => {
   try {
@@ -1045,6 +1065,120 @@ app.get('/chapter/:slug', async (req, res) => {
     }
   } catch(e) {}
   res.sendFile(path.join(__dirname, 'index.html'));
+});
+
+/* ── Akun Google + Sinkronisasi (27 Nov 2026) ──────────────────────────
+   Login "Masuk dengan Google" (Google Identity Services): klien mengirim
+   ID token, server memverifikasi ke Google, lalu menerbitkan token sesi
+   HMAC sendiri. Data Library/riwayat per pengguna disimpan sebagai satu
+   blob JSON di Neon Postgres (DATABASE_URL). Tanpa env yang lengkap,
+   endpoint menjawab 503 dan fitur login disembunyikan di klien. */
+const crypto = require('crypto');
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || '';
+const SESSION_SECRET = process.env.SESSION_SECRET || '';
+let _neonSql = null;
+function kzDb() {
+  if (!process.env.DATABASE_URL) return null;
+  if (!_neonSql) {
+    const { neon } = require('@neondatabase/serverless');
+    _neonSql = neon(process.env.DATABASE_URL);
+  }
+  return _neonSql;
+}
+let _kzTableReady = false;
+async function kzEnsureTable(sql) {
+  if (_kzTableReady) return;
+  await sql`CREATE TABLE IF NOT EXISTS kz_users (
+    sub TEXT PRIMARY KEY,
+    email TEXT, name TEXT, picture TEXT,
+    data JSONB, updated_at TIMESTAMPTZ DEFAULT now()
+  )`;
+  _kzTableReady = true;
+}
+function kzSign(payload) {
+  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(body).digest('base64url');
+  return body + '.' + sig;
+}
+function kzVerify(token) {
+  if (!token || !SESSION_SECRET) return null;
+  const parts = String(token).split('.');
+  if (parts.length !== 2) return null;
+  const expect = crypto.createHmac('sha256', SESSION_SECRET).update(parts[0]).digest('base64url');
+  const a = Buffer.from(parts[1]); const b = Buffer.from(expect);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(parts[0], 'base64url').toString());
+    if (!payload.sub || !payload.exp || payload.exp < Date.now()) return null;
+    return payload;
+  } catch { return null; }
+}
+function kzAuth(req, res, next) {
+  const payload = kzVerify((req.headers.authorization || '').replace(/^Bearer\s+/i, ''));
+  if (!payload) return res.status(401).json({ error: 'unauthorized' });
+  req.kzUser = payload;
+  next();
+}
+const authJson = express.json({ limit: '600kb' });
+
+app.get('/api/auth/config', (req, res) => {
+  res.json({
+    clientId: GOOGLE_CLIENT_ID || null,
+    enabled: !!(GOOGLE_CLIENT_ID && SESSION_SECRET && process.env.DATABASE_URL),
+  });
+});
+
+app.post('/api/auth/google', authJson, async (req, res) => {
+  try {
+    const sql = kzDb();
+    if (!sql || !GOOGLE_CLIENT_ID || !SESSION_SECRET) return res.status(503).json({ error: 'login belum aktif' });
+    const credential = (req.body || {}).credential;
+    if (!credential) return res.status(400).json({ error: 'credential kosong' });
+    const vr = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(credential));
+    if (!vr.ok) return res.status(401).json({ error: 'token google tidak valid' });
+    const info = await vr.json();
+    if (info.aud !== GOOGLE_CLIENT_ID) return res.status(401).json({ error: 'aud tidak cocok' });
+    if (info.email_verified !== 'true' && info.email_verified !== true) return res.status(401).json({ error: 'email belum terverifikasi' });
+    await kzEnsureTable(sql);
+    await sql`INSERT INTO kz_users (sub, email, name, picture)
+      VALUES (${info.sub}, ${info.email || ''}, ${info.name || ''}, ${info.picture || ''})
+      ON CONFLICT (sub) DO UPDATE SET email = EXCLUDED.email, name = EXCLUDED.name, picture = EXCLUDED.picture`;
+    const user = { sub: info.sub, email: info.email || '', name: info.name || '', picture: info.picture || '' };
+    const token = kzSign({ ...user, exp: Date.now() + 30 * 24 * 3600 * 1000 });
+    res.json({ token, user });
+  } catch (e) {
+    res.status(500).json({ error: 'auth error' });
+  }
+});
+
+app.get('/api/sync', kzAuth, async (req, res) => {
+  try {
+    const sql = kzDb();
+    if (!sql) return res.status(503).json({ error: 'db belum aktif' });
+    await kzEnsureTable(sql);
+    const rows = await sql`SELECT data, updated_at FROM kz_users WHERE sub = ${req.kzUser.sub}`;
+    if (!rows.length) return res.status(404).json({ error: 'user tidak ditemukan' });
+    res.json({ data: rows[0].data || null, updatedAt: rows[0].updated_at });
+  } catch (e) {
+    res.status(500).json({ error: 'sync error' });
+  }
+});
+
+app.put('/api/sync', authJson, kzAuth, async (req, res) => {
+  try {
+    const sql = kzDb();
+    if (!sql) return res.status(503).json({ error: 'db belum aktif' });
+    const data = (req.body || {}).data;
+    if (!data || typeof data !== 'object') return res.status(400).json({ error: 'data tidak valid' });
+    if (JSON.stringify(data).length > 500000) return res.status(413).json({ error: 'data terlalu besar' });
+    await kzEnsureTable(sql);
+    const rows = await sql`UPDATE kz_users SET data = ${JSON.stringify(data)}::jsonb, updated_at = now()
+      WHERE sub = ${req.kzUser.sub} RETURNING updated_at`;
+    if (!rows.length) return res.status(404).json({ error: 'user tidak ditemukan' });
+    res.json({ ok: true, updatedAt: rows[0].updated_at });
+  } catch (e) {
+    res.status(500).json({ error: 'sync error' });
+  }
 });
 
 /* ── Normal SPA fallback for other routes ── */
