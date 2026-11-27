@@ -56,6 +56,14 @@
       "dest": "/server.js"
     },
     {
+      "src": "/privasi",
+      "dest": "/server.js"
+    },
+    {
+      "src": "/privacy",
+      "dest": "/server.js"
+    },
+    {
       "src": "/(explore|top|all-series|genre|manga|chapter|p)(/[^.]*)?$",
       "dest": "/index.html",
       "headers": {
