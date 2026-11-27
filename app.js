@@ -672,13 +672,7 @@ async function loadHome() {
   if (d.featured?.length) initSlider(d.featured);
   renderGenreStrip();
 
-  // Rekomendasi
-  updateRekoPerPage();
-  _rekoAll = [...(d.featured || []), ...(d.popular || [])];
-  const seen = new Set();
-  _rekoAll = _rekoAll.filter(m => { if (seen.has(m.slug)) return false; seen.add(m.slug); return true; });
-  _rekoOffset = 0;
-  renderRekoSlider();
+  // Strip peringkat (tab Rekomendasi di strip tetap ada)
   loadRank('reko');
 
   // Update Terbaru + Terakhir Dibaca (parallel)
