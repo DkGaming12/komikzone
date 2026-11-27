@@ -2957,27 +2957,17 @@ window.addEventListener('appinstalled', () => {
     renderProfile();
   }
 
-  let gisStarted = false;
-  async function initGoogleButton(holder) {
-    if (!holder) return;
-    const inApp = /KomikZoneAndroid/.test(navigator.userAgent);
-    if (inApp) {
-      if (window.KomikZoneNative && typeof window.KomikZoneNative.loginGoogle === 'function') {
-        holder.innerHTML = '<button class="kz-acc-btn" id="kz-native-login">Masuk dengan Google</button>';
-        document.getElementById('kz-native-login').onclick = () => window.KomikZoneNative.loginGoogle();
-      } else {
-        holder.innerHTML = '<button class="kz-acc-btn" id="kz-app-login-note">Masuk dengan Google</button>';
-        document.getElementById('kz-app-login-note').onclick = () =>
-          showToast('Login dari aplikasi aktif mulai versi berikutnya. Sementara, login lewat browser di komik-zone.vercel.app ya', 3400);
-      }
-      return;
-    }
-    try {
-      const cfg = await (await fetch(`${apiBase()}/api/auth/config`)).json();
-      if (!cfg.enabled || !cfg.clientId) { const card = holder.closest('.kz-acc-card, .pf-guest-card'); if (card) card.style.display = 'none'; return; }
-      if (!gisStarted) {
-        gisStarted = true;
+  let gisReadyPromise = null;
+  let cfgPromise = null;
+  function getAuthConfig() {
+    if (!cfgPromise) cfgPromise = fetch(`${apiBase()}/api/auth/config`).then(r => r.json()).catch(() => ({ enabled: false }));
+    return cfgPromise;
+  }
+  function ensureGis(clientId) {
+    if (!gisReadyPromise) {
+      gisReadyPromise = (async () => {
         await new Promise((resolve, reject) => {
+          if (window.google && google.accounts && google.accounts.id) return resolve();
           const sc = document.createElement('script');
           sc.src = 'https://accounts.google.com/gsi/client';
           sc.async = true; sc.defer = true;
@@ -2985,14 +2975,43 @@ window.addEventListener('appinstalled', () => {
           document.head.appendChild(sc);
         });
         google.accounts.id.initialize({
-          client_id: cfg.clientId,
+          client_id: clientId,
           callback: (resp) => { if (resp && resp.credential) handleGoogleCredential(resp.credential); },
         });
+      })();
+      gisReadyPromise.catch(() => { gisReadyPromise = null; });
+    }
+    return gisReadyPromise;
+  }
+  async function initGoogleButton(holder) {
+    if (!holder) return;
+    const inApp = /KomikZoneAndroid/.test(navigator.userAgent);
+    if (inApp) {
+      const btn = document.createElement('button');
+      btn.className = 'kz-acc-btn';
+      btn.textContent = 'Masuk dengan Google';
+      if (window.KomikZoneNative && typeof window.KomikZoneNative.loginGoogle === 'function') {
+        btn.onclick = () => window.KomikZoneNative.loginGoogle();
+      } else {
+        btn.onclick = () => showToast('Login dari aplikasi aktif mulai versi berikutnya. Sementara, login lewat browser di komik-zone.vercel.app ya', 3400);
       }
       holder.innerHTML = '';
+      holder.appendChild(btn);
+      return;
+    }
+    try {
+      const cfg = await getAuthConfig();
+      if (!cfg.enabled || !cfg.clientId) { const card = holder.closest('.kz-acc-card, .pf-guest-card'); if (card) card.style.display = 'none'; return; }
+      await ensureGis(cfg.clientId);
+      holder.innerHTML = '';
       google.accounts.id.renderButton(holder, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with' });
-    } catch { /* GIS gagal dimuat: kartu login disembunyikan */
-      const card = holder.closest('.kz-acc-card, .pf-guest-card'); if (card) card.style.display = 'none';
+    } catch {
+      holder.innerHTML = '';
+      const btn = document.createElement('button');
+      btn.className = 'kz-acc-btn';
+      btn.textContent = 'Masuk dengan Google';
+      btn.onclick = () => initGoogleButton(holder);
+      holder.appendChild(btn);
     }
   }
 
