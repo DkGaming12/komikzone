@@ -58,7 +58,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@600;700;800;900&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=20261128nonavlib" />
+  <link rel="stylesheet" href="/style.css?v=20261128list" />
 </head>
 
 <body class="no-select no-drag">
@@ -424,11 +424,19 @@
         <div class="stat-box"><div class="stat-num" id="st-streak">0</div><div class="stat-lbl">Streak harian</div></div>
       </div>
       <div class="lib-tabs" id="lib-tabs">
-        <button class="lib-tab active" data-ltab="fav"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg> Favorit</button>
+        <button class="lib-tab active" data-ltab="fav"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg> Bookmark <span class="lib-cnt" id="lib-cnt-fav"></span></button>
+        <button class="lib-tab" data-ltab="hist"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg> Riwayat <span class="lib-cnt" id="lib-cnt-hist"></span></button>
         <button class="lib-tab" data-ltab="offline"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg> Offline <span id="lib-off-count"></span></button>
       </div>
-      <div class="card-grid wide" id="library-grid">
-        <!-- Bookmark cards rendered here -->
+      <div class="lib-list" id="library-grid">
+        <!-- Bookmark rows rendered here -->
+      </div>
+      <div id="history-panel" class="hidden">
+        <div class="off-bar">
+          <span>Riwayat bacaan terakhirmu</span>
+          <button class="btn-danger-sm" id="lib-clear-hist"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg> Hapus riwayat</button>
+        </div>
+        <div id="history-list" class="lib-list"></div>
       </div>
       <div id="offline-panel" class="hidden">
         <div class="off-bar">
@@ -485,16 +493,22 @@
     <!-- ALL SERIES -->
     <div id="pg-allseries" class="pg">
       <div class="pg-header">
-        <h1><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg> All Series</h1>
+        <h1><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg> Daftar Komik</h1>
         <p>Semua komik ada di database KomikZone, bahasa Indonesia!</p>
         <div class="filt-row">
           <button class="filt active" data-t="">Semua</button>
           <button class="filt" data-t="manga">Manga</button>
           <button class="filt" data-t="manhwa">Manhwa</button>
           <button class="filt" data-t="manhua">Manhua</button>
+          <select id="all-sort" class="sr-sort" aria-label="Urutan">
+            <option value="update">Update terbaru</option>
+            <option value="popular">Paling populer</option>
+            <option value="rating">Rating tertinggi</option>
+          </select>
         </div>
+        <input id="all-q" class="sr-q" type="text" placeholder="Cari judul manga..." autocomplete="off">
       </div>
-      <div class="card-grid wide" id="all-grid"></div>
+      <div class="series-list" id="all-grid"></div>
       <div class="pager" id="all-pager"></div>
 
       <!-- Slot iklan -->
@@ -715,7 +729,7 @@
       });
     }
   </script>
-  <script src="/app.js?v=20261128nonavlib"></script>
+  <script src="/app.js?v=20261128list"></script>
 </body>
 
 </html>

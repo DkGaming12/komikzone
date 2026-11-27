@@ -5419,3 +5419,42 @@ body.in-reader .reader-floatnav.rfn-hidden {
 .pf-row { padding: .6rem .85rem .6rem .6rem; border-radius: 15px; background: #141414; }
 .pf-empty { padding: 2.1rem 1.2rem; font-size: .93rem; line-height: 1.55; background: #121212; border: 1px dashed rgba(255,255,255,.10); border-radius: 16px; }
 .pf-guest-card { margin-top: 8px; }
+
+/* ─── DAFTAR KOMIK & PUSTAKA — LIST ALA SHINIGAMI (2026-11-28) ─── */
+.sr-sort { margin-left: auto; background: var(--bg4, #1d1b18); color: inherit; border: 1px solid var(--border2, rgba(255,255,255,.11)); border-radius: 10px; padding: .5rem .7rem; font-weight: 600; font-size: .88rem; cursor: pointer; }
+.sr-q { width: 100%; margin-top: .8rem; background: var(--bg3, #171717); border: 1px solid var(--border, rgba(255,255,255,.07)); border-radius: 12px; padding: .8rem 1rem; color: inherit; font-size: .95rem; outline: none; }
+.sr-q:focus { border-color: rgba(255,180,0,.55); }
+.series-list { display: flex; flex-direction: column; gap: .7rem; }
+.sr-row { display: flex; gap: .95rem; background: #141210; border: 1px solid rgba(255,255,255,.05); border-radius: 16px; padding: .8rem; cursor: pointer; }
+.sr-row:active { background: #1a1712; }
+.sr-cover { width: 86px; height: 118px; border-radius: 10px; overflow: hidden; background: var(--bg4, #1d1b18); flex: none; }
+.sr-cover img { width: 100%; height: 100%; object-fit: cover; }
+.sr-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sr-title { font-size: 1.02rem; font-weight: 700; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sr-meta1 { font-size: .86rem; opacity: .55; margin-top: .25rem; }
+.sr-meta2 { display: flex; align-items: center; gap: .45rem; font-size: .88rem; margin-top: .35rem; }
+.sr-rank { color: #FFB400; font-weight: 800; }
+.sr-score { color: #FFB400; font-weight: 700; }
+.sr-sep { opacity: .35; }
+.sr-syn { font-size: .87rem; line-height: 1.45; opacity: .55; margin-top: .45rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.sr-ch { margin-top: auto; padding-top: .5rem; font-size: .9rem; display: flex; gap: .45rem; align-items: center; }
+.sr-ch-n { color: #FFB400; font-weight: 700; }
+.sr-ch-t { opacity: .55; }
+.sr-empty { padding: 2.4rem 1rem; text-align: center; opacity: .6; background: #121212; border: 1px dashed rgba(255,255,255,.10); border-radius: 16px; }
+.lib-cnt { opacity: .75; font-weight: 800; margin-left: .15rem; }
+.lib-list { display: flex; flex-direction: column; gap: .7rem; }
+.lb-row { display: flex; gap: .95rem; background: #141210; border: 1px solid rgba(255,255,255,.05); border-radius: 16px; padding: .8rem; }
+.lb-cover { width: 86px; height: 118px; border-radius: 10px; overflow: hidden; background: var(--bg4, #1d1b18); flex: none; cursor: pointer; }
+.lb-cover img { width: 100%; height: 100%; object-fit: cover; }
+.lb-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lb-top { display: flex; align-items: flex-start; gap: .5rem; }
+.lb-title { flex: 1; font-size: 1.0rem; font-weight: 700; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+.lb-sub { font-size: .88rem; opacity: .6; margin-top: .3rem; }
+.lb-prog { margin-top: .55rem; }
+.lb-date { font-size: .83rem; opacity: .5; margin-top: .45rem; }
+.lb-actions { display: flex; gap: .55rem; margin-top: auto; padding-top: .6rem; align-items: center; }
+.lb-continue { background: var(--bg4, #1d1b18); border: 1px solid var(--border2, rgba(255,255,255,.11)); color: inherit; border-radius: 10px; padding: .55rem 1rem; font-weight: 700; font-size: .9rem; cursor: pointer; }
+.lb-icon-btn { background: transparent; border: 0; color: inherit; opacity: .55; cursor: pointer; width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 9px; }
+.lb-icon-btn .ic { width: 18px; height: 18px; }
+.lb-icon-btn.big { background: var(--bg4, #1d1b18); border: 1px solid var(--border2, rgba(255,255,255,.11)); width: 40px; height: 40px; opacity: 1; }
+.lb-icon-btn.muted { color: #f87171; }

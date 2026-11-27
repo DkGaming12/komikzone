@@ -916,53 +916,123 @@ $('history-row')?.addEventListener('click', e => {
   if (c?.dataset.ch) openReader(c.dataset.ch, '');
 });
 
+const LIB_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+function libReadDate(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  const diff = Date.now() - ts;
+  const DAY = 864e5;
+  if (diff < 3600e3) return 'Dibaca baru saja';
+  if (diff < DAY) return `Dibaca ${Math.max(1, Math.floor(diff / 3600e3))} jam lalu`;
+  if (diff < 2 * DAY) return 'Dibaca kemarin';
+  if (diff < 30 * DAY) return `Dibaca ${Math.floor(diff / DAY)} hari lalu`;
+  return `Dibaca ${d.getDate()} ${LIB_MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+const BELL_ON = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+const BELL_OFF = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.7 3A6 6 0 0 1 18 8c0 7 3 9 3 9h-3.6"/><path d="M6.3 6.3C6.1 6.8 6 7.4 6 8c0 7-3 9-3 9h14"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="m2 2 20 20"/></svg>';
+const TRASH_IC = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
+
+function renderLibHistory() {
+  const box = $('history-list');
+  if (!box) return;
+  const h = getHistory();
+  const cnt = $('lib-cnt-hist');
+  if (cnt) cnt.textContent = h.length || '';
+  if (!h.length) {
+    box.innerHTML = `<div class="sr-empty">Belum ada riwayat baca.</div>`;
+    return;
+  }
+  box.innerHTML = h.map(x => `
+    <div class="lb-row" data-hslug="${esc(x.mangaSlug)}" data-hch="${esc(x.chapterSlug || '')}">
+      <div class="lb-cover"><img src="${esc(x.img || '')}" loading="lazy" alt="" onerror="this.style.display='none'"></div>
+      <div class="lb-main">
+        <h3 class="lb-title">${esc(x.title || '')}</h3>
+        <div class="lb-sub">${esc(x.chapterTitle || '')}</div>
+        <div class="lb-date">${esc(libReadDate(x.time))}</div>
+      </div>
+    </div>`).join('');
+}
+
 function renderLibrary() {
   const grid = $('library-grid');
   if (!grid) return;
   updateOffCount();
   renderReadStats();
+  renderLibHistory();
   const list = (function() { try { return JSON.parse(localStorage.getItem('kz_bookmarks')) || []; } catch { return []; } })();
-  
+  const cnt = $('lib-cnt-fav');
+  if (cnt) cnt.textContent = list.length || '';
   if (!list.length) {
-    grid.innerHTML = `<div class="empty-box" style="grid-column: 1 / -1; padding: 4rem 1rem;">
+    grid.innerHTML = `<div class="empty-box" style="padding: 3rem 1rem;">
       <div class="ei">${ic('bookmark')}</div>
-      <div class="et">Library Kosong</div>
+      <div class="et">Belum Ada Bookmark</div>
       <div class="es">Anda belum menyimpan komik apa pun. Klik "Simpan Favorit" pada komik untuk membacanya nanti.</div>
     </div>`;
     return;
   }
-  
+  const muted = getNotifMuted();
   grid.innerHTML = list.map(m => {
-    // Progress baca: posisi chapter terakhir dibaca / total chapter
     const hist = getHistory().find(x => x.mangaSlug === m.slug);
-    let progHtml = '';
-    if (hist && m.totalCh) {
-      const num = String(hist.chapterTitle || '').match(/[\d.]+/);
-      const cur = num ? parseFloat(num[0]) : 0;
-      const pct = m.totalCh ? Math.min(100, Math.round(cur / m.totalCh * 100)) : 0;
-      progHtml = `<div class="kc-prog"><div class="kc-prog-bar" style="width:${pct}%"></div></div>
-        <div class="kc-prog-txt">Ch ${cur || '?'} / ${m.totalCh} • ${pct}%</div>`;
-    } else if (m.totalCh) {
-      progHtml = `<div class="kc-prog-txt dim">${m.totalCh} chapter • belum dibaca</div>`;
-    }
+    const num = hist ? String(hist.chapterTitle || '').match(/[\d.]+/) : null;
+    const cur = num ? parseFloat(num[0]) : 0;
+    const pct = (hist && m.totalCh) ? Math.min(100, Math.round(cur / m.totalCh * 100)) : 0;
+    const progTxt = m.totalCh ? (hist ? `Ch. ${cur || '?'} dari ${m.totalCh}` : `${m.totalCh} chapter • belum dibaca`) : (hist ? esc(hist.chapterTitle || '') : 'Belum dibaca');
+    const isMuted = muted.includes(m.slug);
     return `
-    <div class="komik-card" data-slug="${esc(m.slug)}">
-      <div class="kc-thumb">
-        <img class="kc-img" src="${esc(m.img || '')}" loading="lazy" onerror="this.onerror=null;this.parentElement.classList.add('noimg');this.remove()">
-        ${m.type ? `<div class="kc-type t-${esc(m.type.toLowerCase())}">${esc(m.type)}</div>` : ''}
-        ${m.score ? `<div class="kc-score">★ ${esc(m.score)}</div>` : ''}
-      </div>
-      <div class="kc-body">
-        <div class="kc-title">${esc(m.title)}</div>
-        ${progHtml}
+    <div class="lb-row" data-slug="${esc(m.slug)}">
+      <div class="lb-cover" data-open="${esc(m.slug)}"><img src="${esc(m.img || '')}" loading="lazy" alt="" onerror="this.style.display='none'"></div>
+      <div class="lb-main">
+        <div class="lb-top">
+          <h3 class="lb-title" data-open="${esc(m.slug)}">${esc(m.title)}</h3>
+          <button class="lb-icon-btn" data-delbm="${esc(m.slug)}" title="Hapus dari Library" aria-label="Hapus">${TRASH_IC}</button>
+        </div>
+        <div class="lb-sub">${progTxt}</div>
+        ${m.totalCh ? `<div class="kc-prog lb-prog"><div class="kc-prog-bar" style="width:${pct}%"></div></div>` : ''}
+        ${hist ? `<div class="lb-date">${esc(libReadDate(hist.time))}</div>` : ''}
+        <div class="lb-actions">
+          ${hist && hist.chapterSlug ? `<button class="lb-continue" data-continue="${esc(hist.chapterSlug)}" data-ctitle="${esc(m.title)}">Lanjut baca</button>` : `<button class="lb-continue" data-open="${esc(m.slug)}">Mulai baca</button>`}
+          <button class="lb-icon-btn big ${isMuted ? 'muted' : ''}" data-mute="${esc(m.slug)}" title="${isMuted ? 'Notifikasi dimatikan' : 'Notifikasi aktif'}" aria-label="Notifikasi">${isMuted ? BELL_OFF : BELL_ON}</button>
+        </div>
       </div>
     </div>`;
   }).join('');
 }
 
 $('library-grid')?.addEventListener('click', e => {
-  const c = e.target.closest('.komik-card');
-  if (c?.dataset.slug) openDetail(c.dataset.slug);
+  const del = e.target.closest('[data-delbm]');
+  if (del) {
+    const slug = del.dataset.delbm;
+    const list = (function() { try { return JSON.parse(localStorage.getItem('kz_bookmarks')) || []; } catch { return []; } })();
+    try { localStorage.setItem('kz_bookmarks', JSON.stringify(list.filter(b => b.slug !== slug))); } catch { }
+    renderLibrary();
+    showToast('Dihapus dari Library', 1800);
+    return;
+  }
+  const mu = e.target.closest('[data-mute]');
+  if (mu) {
+    const slug = mu.dataset.mute;
+    const cur = getNotifMuted();
+    setNotifMuted(cur.includes(slug) ? cur.filter(x => x !== slug) : [...cur, slug]);
+    renderLibrary();
+    return;
+  }
+  const cont = e.target.closest('[data-continue]');
+  if (cont) { openReader(cont.dataset.continue, cont.dataset.ctitle || ''); return; }
+  const op = e.target.closest('[data-open]');
+  if (op) openDetail(op.dataset.open);
+});
+
+$('history-list')?.addEventListener('click', e => {
+  const row = e.target.closest('[data-hslug]');
+  if (!row) return;
+  if (row.dataset.hch) openReader(row.dataset.hch, '');
+  else openDetail(row.dataset.hslug);
+});
+
+$('lib-clear-hist')?.addEventListener('click', () => {
+  clearHistory();
+  renderLibrary();
+  showToast('Riwayat dihapus', 1800);
 });
 $('clear-history')?.addEventListener('click', clearHistory);
 
@@ -1049,17 +1119,54 @@ $$('#sch-days .filt').forEach(b => b.addEventListener('click', () => {
 /* ─────────────────────────────────────────────────────
    ALL SERIES
 ───────────────────────────────────────────────────── */
+let allOrder = 'update';
+let _allItems = [];
+let _allPage = 1;
+
+function buildSeriesRow(m, rank) {
+  const el = document.createElement('article');
+  el.className = 'sr-row';
+  el.onclick = () => openDetail(m.slug);
+  const meta1 = [m.type, m.status].filter(Boolean).map(esc).join(' · ');
+  const chNum = String(m.latestChapter || '').replace(/^Ch\.\s*/i, '');
+  el.innerHTML = `
+    <div class="sr-cover"><img src="${esc(m.img || '')}" loading="lazy" alt="" onerror="this.style.display='none'"></div>
+    <div class="sr-main">
+      <h3 class="sr-title">${esc(m.title || '')}</h3>
+      ${meta1 ? `<div class="sr-meta1">${meta1}</div>` : ''}
+      <div class="sr-meta2"><span class="sr-rank">#${rank}</span>${m.score ? `<span class="sr-sep">·</span><span class="sr-score">★ ${esc(m.score)}</span>` : ''}</div>
+      ${m.synopsis ? `<p class="sr-syn">${esc(m.synopsis)}</p>` : ''}
+      ${chNum ? `<div class="sr-ch"><span class="sr-ch-n">Chapter ${esc(chNum)}</span>${m.latestDate ? `<span class="sr-sep">·</span><span class="sr-ch-t">${esc(m.latestDate)}</span>` : ''}</div>` : ''}
+    </div>`;
+  return el;
+}
+
+function renderSeriesRows(items) {
+  const g = $('all-grid');
+  if (!g) return;
+  g.innerHTML = '';
+  if (!items.length) {
+    g.innerHTML = `<div class="sr-empty">Tidak ada komik yang cocok.</div>`;
+    return;
+  }
+  items.forEach(m => g.appendChild(buildSeriesRow(m, m._rank || 0)));
+}
+
 async function loadAllSeries(pg = 1) {
-  gridLoading('all-grid');
-  let url = `${PROXY}/api/list?page=${pg}&order=update`;
+  const g = $('all-grid');
+  if (g) g.innerHTML = '<div class="sr-empty">Memuat daftar komik...</div>';
+  let url = `${PROXY}/api/list?page=${pg}&order=${encodeURIComponent(allOrder)}`;
   if (allType) url += `&type=${encodeURIComponent(allType)}`;
   const d = await api(url);
   if (!d) {
-    $('all-grid').innerHTML = retryBox('Daftar seri gagal dimuat.');
+    if (g) g.innerHTML = retryBox('Daftar seri gagal dimuat.');
     $('all-pager').innerHTML = '';
     return;
   }
-  renderCards('all-grid', d.items);
+  _allPage = pg;
+  _allItems = (d.items || []).map((m, i) => ({ ...m, _rank: (pg - 1) * 24 + i + 1 }));
+  const q = $('all-q');
+  renderSeriesRows(q && q.value.trim() ? _allItems.filter(m => (m.title || '').toLowerCase().includes(q.value.trim().toLowerCase())) : _allItems);
   paginate('all-pager', pg, d.totalPages || 1, 'loadAllSeries');
 }
 window.loadAllSeries = loadAllSeries;
@@ -1068,6 +1175,12 @@ $$('#pg-allseries .filt[data-t]').forEach(b => b.addEventListener('click', () =>
   $$('#pg-allseries .filt[data-t]').forEach(x => x.classList.remove('active'));
   b.classList.add('active'); allType = b.dataset.t; loadAllSeries(1);
 }));
+
+$('all-sort')?.addEventListener('change', e => { allOrder = e.target.value; loadAllSeries(1); });
+$('all-q')?.addEventListener('input', e => {
+  const q = e.target.value.trim().toLowerCase();
+  renderSeriesRows(q ? _allItems.filter(m => (m.title || '').toLowerCase().includes(q)) : _allItems);
+});
 
 /* ─────────────────────────────────────────────────────
    GENRE PAGE
@@ -2383,10 +2496,12 @@ async function renderOffline() {
 $$('#lib-tabs .lib-tab').forEach(t => t.addEventListener('click', () => {
   $$('#lib-tabs .lib-tab').forEach(x => x.classList.remove('active'));
   t.classList.add('active');
-  const isOff = t.dataset.ltab === 'offline';
-  $('library-grid').classList.toggle('hidden', isOff);
-  $('offline-panel').classList.toggle('hidden', !isOff);
-  if (isOff) renderOffline();
+  const tab = t.dataset.ltab;
+  $('library-grid').classList.toggle('hidden', tab !== 'fav');
+  $('history-panel')?.classList.toggle('hidden', tab !== 'hist');
+  $('offline-panel').classList.toggle('hidden', tab !== 'offline');
+  if (tab === 'offline') renderOffline();
+  if (tab === 'hist') renderLibHistory();
 }));
 
 $('offline-list')?.addEventListener('click', async e => {

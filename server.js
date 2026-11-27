@@ -225,7 +225,9 @@ function mapItem(m) {
     score: scoreOf(m),
     type: typeOf(m),
     status: STATUS_MAP[m.status] || '',
-    latestChapter: m.latest_chapter_number != null ? `Ch. ${m.latest_chapter_number}` : ''
+    synopsis: m.description || '',
+    latestChapter: m.latest_chapter_number != null ? `Ch. ${m.latest_chapter_number}` : '',
+    latestDate: relTime(m.latest_chapter_time || m.updated_at || '')
   };
 }
 
