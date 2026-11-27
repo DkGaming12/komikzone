@@ -58,7 +58,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@600;700;800;900&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=20261128bnav" />
+  <link rel="stylesheet" href="/style.css?v=20261128nav2" />
 </head>
 
 <body class="no-select no-drag">
@@ -605,17 +605,21 @@
   <!-- Bottom Nav (Shinigami style) -->
   <nav class="bnav">
     <a class="bnav-i active" data-nav="home">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" />
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="3" y="3" width="7" height="7" rx="1.5" />
+        <rect x="14" y="3" width="7" height="7" rx="1.5" />
+        <rect x="14" y="14" width="7" height="7" rx="1.5" />
+        <rect x="3" y="14" width="7" height="7" rx="1.5" />
       </svg>
       <span>Home</span>
     </a>
-    <a class="bnav-i" data-nav="explore">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <circle cx="11" cy="11" r="8" />
-        <path d="m21 21-4.35-4.35" />
+    <a class="bnav-i" data-nav="allseries">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+        <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
       </svg>
-      <span>Explore</span>
+      <span>Komik</span>
     </a>
     <a class="bnav-i" data-nav="top">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -624,11 +628,12 @@
       </svg>
       <span>Top</span>
     </a>
-    <a class="bnav-i" data-nav="allseries">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+    <a class="bnav-i" data-nav="library">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
       </svg>
-      <span>All Series</span>
+      <span>Pustaka</span>
     </a>
     <a class="bnav-i" data-nav="profile">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -729,7 +734,7 @@
       });
     }
   </script>
-  <script src="/app.js?v=20261128bnav"></script>
+  <script src="/app.js?v=20261128nav2"></script>
 </body>
 
 </html>

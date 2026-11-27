@@ -5479,3 +5479,4 @@ body.in-reader .reader-floatnav.rfn-hidden {
 .bnav-i.active { color: #FFB400; filter: none; }
 .bnav-i.active::after { content: ''; position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); width: 20px; height: 3px; border-radius: 99px; background: #FFB400; }
 .bnav-i.active span { font-weight: 800; }
+.pf-no-badge { font-size: .88rem; opacity: .55; padding: .4rem 0 .2rem; }

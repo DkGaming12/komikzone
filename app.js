@@ -3280,7 +3280,9 @@ window.addEventListener('appinstalled', () => {
     </div>
     <div class="pf-sec-title">LENCANA</div>
     <div class="pf-badges">
-      ${BADGES.map(b => { const got = b.test(st); return `<div class="pf-badge ${got ? 'got' : 'lock'}" title="${esc(b.desc)}"><span class="pf-badge-ic" ${got ? `style="background:linear-gradient(135deg,${b.g[0]},${b.g[1]})"` : ''}>${ico(b.icon)}</span><span class="pf-badge-name">${esc(b.name)}</span></div>`; }).join('')}
+      ${(() => { const earned = BADGES.filter(b => b.test(st)); return earned.length
+        ? earned.map(b => `<div class="pf-badge got" title="${esc(b.desc)}"><span class="pf-badge-ic" style="background:linear-gradient(135deg,${b.g[0]},${b.g[1]})">${ico(b.icon)}</span><span class="pf-badge-name">${esc(b.name)}</span></div>`).join('')
+        : `<div class="pf-no-badge">Belum ada lencana — mulai baca buat dapetin lencanamu</div>`; })()}
     </div>
     <div class="pf-tabs">
       <button class="pf-tab ${pfTab === 'bookmark' ? 'active' : ''}" data-pftab="bookmark">Bookmark</button>
