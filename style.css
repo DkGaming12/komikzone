@@ -5589,3 +5589,10 @@ body.in-reader .reader-floatnav.rfn-hidden {
 .pf-row-prog { display: block; height: 4px; border-radius: 99px; background: rgba(255,255,255,.12); margin-top: .35rem; overflow: hidden; }
 .pf-row-prog i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ffcf4d, #ffb400); }
 .pf-row-ago { display: block; font-size: .76rem; opacity: .55; margin-top: .3rem; }
+
+/* ─── LENCANA PERSIS SHINIGAMI: chip pill kompak, tile biru ─── */
+.pf-badges { gap: .5rem; }
+.pf-badge { height: 42px; padding: 0 .85rem 0 .32rem; gap: .55rem; background: #1a1a1e; border: 1px solid #26262b; border-radius: 99px; }
+.pf-badge-ic { width: 28px; height: 28px; border-radius: 8px; }
+.pf-badge-ic .ic { width: 16px; height: 16px; }
+.pf-badge-name { font-size: .93rem; font-weight: 600; }

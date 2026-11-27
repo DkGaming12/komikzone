@@ -3347,8 +3347,8 @@ window.addEventListener('appinstalled', () => {
     </div>
     <div class="pf-sec-title">LENCANA</div>
     <div class="pf-badges">
-      ${(() => { const earned = isOwner ? BADGES : BADGES.filter(b => b.test(bctx)); const all = [...(isOwner ? SPECIAL_BADGES : []), ...earned]; return all.length
-        ? all.map(b => `<div class="pf-badge got" title="${esc(b.desc)}"><span class="pf-badge-ic" style="background:linear-gradient(135deg,${b.g[0]},${b.g[1]})">${ico(b.icon)}</span><span class="pf-badge-name">${esc(b.name)}</span></div>`).join('')
+      ${(() => { const earned = isOwner ? BADGES : BADGES.filter(b => b.test(bctx)); const all = [...(isOwner ? SPECIAL_BADGES.map(b => ({ ...b, tile: b.g })) : []), ...earned.map(b => ({ ...b, tile: ['#3a7bfd', '#2563eb'] }))]; return all.length
+        ? all.map(b => `<div class="pf-badge got" title="${esc(b.desc)}"><span class="pf-badge-ic" style="background:linear-gradient(135deg,${b.tile[0]},${b.tile[1]})">${ico(b.icon)}</span><span class="pf-badge-name">${esc(b.name)}</span></div>`).join('')
         : `<div class="pf-no-badge">Belum ada lencana — mulai baca buat dapetin lencanamu</div>`; })()}
     </div>
     <div class="pf-tabs">
