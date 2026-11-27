@@ -86,7 +86,8 @@ const PAGE_PATHS = {
   library: { path: '/bookmark', title: 'Library Favorit' },
   schedule: { path: '/jadwal', title: 'Jadwal Update Komik' },
   profile: { path: '/profil', title: 'Profil' },
-  settings: { path: '/pengaturan', title: 'Pengaturan' }
+  settings: { path: '/pengaturan', title: 'Pengaturan' },
+  aura: { path: '/aura', title: 'Aura & Lencana' }
 };
 const DEFAULT_TITLE = document.title;
 let _navPushed = false;
@@ -810,6 +811,9 @@ async function renderGenreStrip() {
   const HOT = ['action', 'adventure', 'comedy', 'drama', 'fantasy', 'horror', 'mystery',
     'romance', 'sci-fi', 'slice-of-life', 'supernatural', 'psychological', 'martial-arts', 'isekai'];
   const short = HOT.map(s => list.find(g => g.slug === s)).filter(Boolean);
+  let tasteSlugs = [];
+  try { tasteSlugs = (JSON.parse(localStorage.getItem('kz_taste') || '[]')).map(n => String(n).toLowerCase().replace(/\s+/g, '-')); } catch { }
+  if (tasteSlugs.length) short.sort((a, b) => (tasteSlugs.includes(b.slug) ? 1 : 0) - (tasteSlugs.includes(a.slug) ? 1 : 0));
   const finalList = short.length >= 8 ? short : list.slice(0, 16);
 
   wrap.innerHTML = finalList.map(g =>
@@ -2220,6 +2224,7 @@ function navigate(name) {
   if (name === 'genre' && !$('genre-grid').children.length) buildGenreTiles();
   if (name === 'library') renderLibrary();
   if (name === 'profile' || name === 'settings') window.__kzRenderProfile?.();
+  if (name === 'aura') window.__kzRenderAura?.();
 
   // URL + judul tab untuk halaman utama (detail/reader/genre diatur sendiri)
   if (PAGE_PATHS[name]) setUrl(PAGE_PATHS[name].path, PAGE_PATHS[name].title);
@@ -3157,7 +3162,7 @@ window.addEventListener('appinstalled', () => {
 
   function getAvatarPref() {
     const p = parse('kz_avatar', null);
-    return { t: (p && p.t) || 'google', hue: (p && p.hue) || 45, f: (p && p.f) || 'emas' };
+    return { t: (p && p.t) || 'google', hue: (p && p.hue) || 45, f: (p && p.f) || 'emas', src: (p && p.src) || '' };
   }
   function frameCss(id) { const fr = FRAMES.find(x => x.id === id); return fr ? fr.css : 'transparent'; }
   function avatarHtml(size, pref, user) {
@@ -3165,7 +3170,8 @@ window.addEventListener('appinstalled', () => {
     const u = user || (auth && auth.user) || {};
     const initial = esc(String(u.name || 'K').trim().charAt(0).toUpperCase() || 'K');
     let inner;
-    if (pr.t === 'google' && u.picture) inner = `<img src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">`;
+    if (pr.t === 'img' && pr.src) inner = `<img src="${esc(pr.src)}" alt="">`;
+    else if (pr.t === 'google' && u.picture) inner = `<img src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">`;
     else if (pr.t === 'preset') inner = `<span class="pf-ava-letter" style="background:linear-gradient(135deg,hsl(${pr.hue} 85% 62%),hsl(${(pr.hue + 40) % 360} 80% 42%))">${initial}</span>`;
     else if (u.picture) inner = `<img src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">`;
     else inner = `<span class="pf-ava-letter" style="background:linear-gradient(135deg,#ffd97a,#ffb400)">${initial}</span>`;
@@ -3206,13 +3212,40 @@ window.addEventListener('appinstalled', () => {
     const pct = next ? Math.min(100, Math.round((pts - cur.min) / (next.min - cur.min) * 100)) : 100;
     return { pts, rank: cur.r, next, pct, left: next ? next.min - pts : 0 };
   }
+  const TIER_COLORS = { Common: '#9ca3af', Rare: '#38bdf8', Epic: '#a78bfa', Legendary: '#f59e0b', Mythical: '#f472b6' };
+  const typeShare = (ctx, type) => { const t = ctx.bookmarks.length; return t >= 5 && ctx.bookmarks.filter(b => (b.type || '') === type).length / t >= 0.6; };
+  const IC_TARGET = '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>';
+  const IC_BM = '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>';
+  const IC_COMPASS = '<circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36z"/>';
+  const IC_BOOK = '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>';
+  const IC_FLAME = '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>';
+  const IC_SPARK2 = '<path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/>';
+  const IC_ZAP = '<path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z"/>';
   const BADGES = [
-    { id: 'awakened', name: 'Awakened', desc: 'Baca chapter pertamamu', g: ['#38bdf8', '#2563eb'], icon: '<path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/>', test: st => st.chRead >= 1 },
-    { id: 'aktif', name: 'Pembaca Aktif', desc: 'Streak baca 3 hari', g: ['#fb923c', '#ea580c'], icon: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>', test: st => st.streak >= 3 },
-    { id: 'kolektor', name: 'Kolektor', desc: 'Simpan 10 komik di Library', g: ['#a78bfa', '#7c3aed'], icon: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>', test: st => st.bookmarks.length >= 10 },
-    { id: 'penjelajah', name: 'Penjelajah', desc: 'Baca 10 judul berbeda', g: ['#34d399', '#059669'], icon: '<circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36z"/>', test: st => st.history.length >= 10 },
-    { id: 'pemburu', name: 'Pemburu Chapter', desc: 'Baca 100 chapter', g: ['#f472b6', '#db2777'], icon: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>', test: st => st.chRead >= 100 },
-    { id: 'legenda', name: 'Hunter Legendaris', desc: 'Baca 500 chapter', g: ['#fbbf24', '#d97706'], icon: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>', test: st => st.chRead >= 500 },
+    { id: 'hE', group: 'Hunter', name: 'Hunter E-Rank', desc: 'Kumpulkan 500 Aura', tier: 'Common', g: ['#fbbf24', '#d97706'], icon: IC_TARGET, test: c => c.pts >= 500 },
+    { id: 'hD', group: 'Hunter', name: 'Hunter D-Rank', desc: 'Kumpulkan 2.000 Aura', tier: 'Rare', g: ['#fbbf24', '#d97706'], icon: IC_TARGET, test: c => c.pts >= 2000 },
+    { id: 'hC', group: 'Hunter', name: 'Hunter C-Rank', desc: 'Kumpulkan 5.000 Aura', tier: 'Rare', g: ['#f59e0b', '#b45309'], icon: IC_TARGET, test: c => c.pts >= 5000 },
+    { id: 'hB', group: 'Hunter', name: 'Hunter B-Rank', desc: 'Kumpulkan 12.000 Aura', tier: 'Epic', g: ['#f59e0b', '#b45309'], icon: IC_TARGET, test: c => c.pts >= 12000 },
+    { id: 'hA', group: 'Hunter', name: 'Hunter A-Rank', desc: 'Kumpulkan 25.000 Aura', tier: 'Epic', g: ['#f97316', '#c2410c'], icon: IC_TARGET, test: c => c.pts >= 25000 },
+    { id: 'hS', group: 'Hunter', name: 'Hunter S-Rank', desc: 'Kumpulkan 50.000 Aura', tier: 'Legendary', g: ['#f97316', '#c2410c'], icon: IC_TARGET, test: c => c.pts >= 50000 },
+    { id: 'l5', group: 'Librarian', name: 'Librarian V', desc: 'Simpan 10 bookmark', tier: 'Common', g: ['#a78bfa', '#7c3aed'], icon: IC_BM, test: c => c.bookmarks.length >= 10 },
+    { id: 'l4', group: 'Librarian', name: 'Librarian IV', desc: 'Simpan 50 bookmark', tier: 'Common', g: ['#a78bfa', '#7c3aed'], icon: IC_BM, test: c => c.bookmarks.length >= 50 },
+    { id: 'l3', group: 'Librarian', name: 'Librarian III', desc: 'Simpan 150 bookmark', tier: 'Rare', g: ['#8b5cf6', '#6d28d9'], icon: IC_BM, test: c => c.bookmarks.length >= 150 },
+    { id: 'l2', group: 'Librarian', name: 'Librarian II', desc: 'Simpan 500 bookmark', tier: 'Rare', g: ['#8b5cf6', '#6d28d9'], icon: IC_BM, test: c => c.bookmarks.length >= 500 },
+    { id: 'l1', group: 'Librarian', name: 'Librarian I', desc: 'Simpan 1.000 bookmark', tier: 'Rare', g: ['#7c3aed', '#5b21b6'], icon: IC_BM, test: c => c.bookmarks.length >= 1000 },
+    { id: 'aF', group: 'Adventurer', name: 'Adventurer F-Rank', desc: 'Baca 10 judul berbeda', tier: 'Common', g: ['#34d399', '#059669'], icon: IC_COMPASS, test: c => c.history.length >= 10 },
+    { id: 'aC', group: 'Adventurer', name: 'Adventurer C-Rank', desc: 'Baca 50 judul berbeda', tier: 'Common', g: ['#34d399', '#059669'], icon: IC_COMPASS, test: c => c.history.length >= 50 },
+    { id: 'aB', group: 'Adventurer', name: 'Adventurer B-Rank', desc: 'Baca 100 judul berbeda', tier: 'Rare', g: ['#10b981', '#047857'], icon: IC_COMPASS, test: c => c.history.length >= 100 },
+    { id: 'aA', group: 'Adventurer', name: 'Adventurer A-Rank', desc: 'Baca 500 judul berbeda', tier: 'Rare', g: ['#10b981', '#047857'], icon: IC_COMPASS, test: c => c.history.length >= 500 },
+    { id: 'aS', group: 'Adventurer', name: 'Adventurer S-Rank', desc: 'Baca 1.000 judul berbeda', tier: 'Epic', g: ['#0d9488', '#115e59'], icon: IC_COMPASS, test: c => c.history.length >= 1000 },
+    { id: 'p100', group: 'Pembaca', name: 'Pemburu Chapter', desc: 'Baca 100 chapter', tier: 'Rare', g: ['#f472b6', '#db2777'], icon: IC_BOOK, test: c => c.chRead >= 100 },
+    { id: 'p500', group: 'Pembaca', name: 'Hunter Legendaris', desc: 'Baca 500 chapter', tier: 'Epic', g: ['#fb7185', '#e11d48'], icon: IC_BOOK, test: c => c.chRead >= 500 },
+    { id: 'aw', group: 'Pertama Kali', name: 'Awakened', desc: 'Baca chapter pertamamu', tier: 'Common', g: ['#38bdf8', '#2563eb'], icon: IC_SPARK2, test: c => c.chRead >= 1 },
+    { id: 'ib', group: 'Pertama Kali', name: 'Ice Breaker', desc: 'Simpan bookmark pertamamu', tier: 'Common', g: ['#22d3ee', '#0891b2'], icon: IC_ZAP, test: c => c.bookmarks.length >= 1 },
+    { id: 'aktif', group: 'Spesial', name: 'Pembaca Aktif', desc: 'Streak baca 3 hari', tier: 'Common', g: ['#fb923c', '#ea580c'], icon: IC_FLAME, test: c => c.streak >= 3 },
+    { id: 'entW', group: 'Spesial', name: 'Manhwa Enthusiast', desc: '60% bookmarkmu Manhwa (min. 5)', tier: 'Common', g: ['#60a5fa', '#2563eb'], icon: IC_BM, test: c => typeShare(c, 'Manhwa') },
+    { id: 'entM', group: 'Spesial', name: 'Manga Enthusiast', desc: '60% bookmarkmu Manga (min. 5)', tier: 'Common', g: ['#f87171', '#dc2626'], icon: IC_BM, test: c => typeShare(c, 'Manga') },
+    { id: 'entH', group: 'Spesial', name: 'Manhua Enthusiast', desc: '60% bookmarkmu Manhua (min. 5)', tier: 'Common', g: ['#4ade80', '#16a34a'], icon: IC_BM, test: c => typeShare(c, 'Manhua') },
   ];
 
   let pfTab = 'bookmark';
@@ -3262,6 +3295,7 @@ window.addEventListener('appinstalled', () => {
     const u = auth.user;
     const isOwner = (u.email || '').toLowerCase() === 'dknimelol@gmail.com';
     const aura = isOwner ? { pts: 'MAX', rank: 'National Level', next: null, pct: 100, left: 0 } : auraInfo(st);
+    const bctx = { ...st, pts: auraInfo(st).pts };
     const SPECIAL_BADGES = [
       { name: 'Owner', desc: 'Pemilik KomikZone', g: ['#f59e0b', '#dc2626'], icon: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1 1 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>' },
       { name: 'King', desc: 'Raja KomikZone', g: ['#fbbf24', '#b45309'], icon: '<path d="M11.56 3.27a.5.5 0 0 1 .88 0l2.95 5.24a1 1 0 0 0 1.52.28l3.5-3.18a.5.5 0 0 1 .84.54l-1.83 9.55a2 2 0 0 1-1.97 1.63H6.55a2 2 0 0 1-1.97-1.63L2.75 6.15a.5.5 0 0 1 .84-.54l3.5 3.18a1 1 0 0 0 1.52-.28z"/><path d="M5 21h14"/>' },
@@ -3287,7 +3321,7 @@ window.addEventListener('appinstalled', () => {
       <div class="pf-stat"><div class="pf-stat-num gold">${st.chRead}</div><div class="pf-stat-lbl">Chapter</div></div>
       <div class="pf-stat"><div class="pf-stat-num gold">${st.streak}</div><div class="pf-stat-lbl">Streak</div></div>
     </div>
-    <div class="pf-aura">
+    <div class="pf-aura" id="pf-aura-card" title="Lihat Aura & Lencana">
       <div class="pf-aura-top">
         <span class="pf-aura-ic">${ico(P_SPARK)}</span>
         <span class="pf-aura-pts"><strong>${aura.pts}</strong> Aura</span>
@@ -3298,7 +3332,7 @@ window.addEventListener('appinstalled', () => {
     </div>
     <div class="pf-sec-title">LENCANA</div>
     <div class="pf-badges">
-      ${(() => { const earned = isOwner ? BADGES : BADGES.filter(b => b.test(st)); const all = [...(isOwner ? SPECIAL_BADGES : []), ...earned]; return all.length
+      ${(() => { const earned = isOwner ? BADGES : BADGES.filter(b => b.test(bctx)); const all = [...(isOwner ? SPECIAL_BADGES : []), ...earned]; return all.length
         ? all.map(b => `<div class="pf-badge got" title="${esc(b.desc)}"><span class="pf-badge-ic" style="background:linear-gradient(135deg,${b.g[0]},${b.g[1]})">${ico(b.icon)}</span><span class="pf-badge-name">${esc(b.name)}</span></div>`).join('')
         : `<div class="pf-no-badge">Belum ada lencana — mulai baca buat dapetin lencanamu</div>`; })()}
     </div>
@@ -3311,6 +3345,7 @@ window.addEventListener('appinstalled', () => {
     document.getElementById('pf-ava-edit')?.addEventListener('click', openAv);
     document.getElementById('pf-btn-avatar')?.addEventListener('click', openAv);
     document.getElementById('pf-btn-settings')?.addEventListener('click', () => navigate('settings'));
+    document.getElementById('pf-aura-card')?.addEventListener('click', () => navigate('aura'));
     root.querySelectorAll('[data-pftab]').forEach(b => b.addEventListener('click', () => { pfTab = b.dataset.pftab; renderProfile(); }));
     root.querySelectorAll('[data-pf-slug]').forEach(r => r.addEventListener('click', () => { const s = r.dataset.pfSlug; if (s && typeof openDetail === 'function') openDetail(s); }));
   }
@@ -3340,6 +3375,8 @@ window.addEventListener('appinstalled', () => {
     const u = (auth && auth.user) || {};
     const foto = avTab === 'foto' ? `
       <div class="pf-av-grid">
+        <label class="pf-av-opt pf-av-upload"><input type="file" id="pf-av-file" accept="image/*" hidden><span class="pf-av-thumb up">${ico('<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>')}</span><span>Unggah foto</span></label>
+        ${avDraft.src ? `<button class="pf-av-opt ${avDraft.t === 'img' ? 'sel' : ''}" data-av="img"><span class="pf-av-thumb"><img src="${esc(avDraft.src)}" alt=""></span><span>Foto kamu</span></button>` : ''}
         ${u.picture ? `<button class="pf-av-opt ${avDraft.t === 'google' ? 'sel' : ''}" data-av="google"><span class="pf-av-thumb"><img src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer"></span><span>Foto Google</span></button>` : ''}
         ${PRESET_HUES.map(h => `<button class="pf-av-opt ${avDraft.t === 'preset' && avDraft.hue === h ? 'sel' : ''}" data-av="preset" data-hue="${h}"><span class="pf-av-thumb letter" style="background:linear-gradient(135deg,hsl(${h} 85% 62%),hsl(${(h + 40) % 360} 80% 42%))">${esc(String(u.name || 'K').charAt(0).toUpperCase())}</span><span>Preset ${h}</span></button>`).join('')}
       </div>` : `
@@ -3368,6 +3405,27 @@ window.addEventListener('appinstalled', () => {
       renderAccount();
       showToast('Avatar diperbarui', 1800);
     };
+    const fi = document.getElementById('pf-av-file');
+    if (fi) fi.onchange = () => {
+      const file = fi.files && fi.files[0];
+      if (!file) return;
+      if (!/^image\//.test(file.type)) { showToast('Pilih file gambar dulu ya', 2000); return; }
+      if (file.size > 5 * 1024 * 1024) { showToast('Foto maksimal 5 MB', 2000); return; }
+      const rd = new FileReader();
+      rd.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+          const cx2 = cv.getContext('2d');
+          const s = Math.min(img.width, img.height);
+          cx2.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 256, 256);
+          avDraft.t = 'img'; avDraft.src = cv.toDataURL('image/jpeg', 0.85);
+          drawAvatarModal();
+        };
+        img.src = rd.result;
+      };
+      rd.readAsDataURL(file);
+    };
     ov.querySelectorAll('[data-avtab]').forEach(b => b.onclick = () => { avTab = b.dataset.avtab; drawAvatarModal(); });
     ov.querySelectorAll('[data-av]').forEach(b => b.onclick = () => {
       avDraft.t = b.dataset.av;
@@ -3387,9 +3445,29 @@ window.addEventListener('appinstalled', () => {
   function stSwitch(id, label, desc, on) {
     return `<div class="st-item"><div class="st-item-main"><div class="st-item-title">${esc(label)}</div><div class="st-item-sub">${esc(desc)}</div></div><button class="st-switch ${on ? 'on' : ''}" id="${id}" role="switch" aria-checked="${on}"><span></span></button></div>`;
   }
+  const SETTINGS_MENU = [
+    { id: 'akun', title: 'Akun', sub: 'Nama, email, dan foto profil', icon: P_USER },
+    { id: 'baca', title: 'Baca', sub: 'Lanjut otomatis, hemat data, dan kecerahan', icon: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>' },
+    { id: 'notif', title: 'Notifikasi', sub: 'Chapter baru dari komik favorit', icon: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>' },
+    { id: 'privasi', title: 'Privasi', sub: 'Kebijakan privasi KomikZone', icon: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>' },
+    { id: 'selera', title: 'Selera baca', sub: 'Genre favorit buat rekomendasi kamu', icon: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z"/>' },
+    { id: 'tentang', title: 'Tentang', sub: 'Versi aplikasi dan pembuat', icon: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>' },
+  ];
   function renderSettings() {
     const root = document.getElementById('st-root');
     if (!root) return;
+    root.innerHTML = `<div class="st-menu">${SETTINGS_MENU.map(m => `
+      <button class="st-mrow" data-sec="${m.id}">
+        <span class="st-mrow-ic">${ico(m.icon)}</span>
+        <span class="st-mrow-main"><span class="st-mrow-title">${esc(m.title)}</span><span class="st-mrow-sub">${esc(m.sub)}</span></span>
+        <span class="st-mrow-chev">${ico(P_CHEV)}</span>
+      </button>`).join('')}</div>`;
+    root.querySelectorAll('[data-sec]').forEach(b => b.onclick = () => openSettingSection(b.dataset.sec));
+  }
+  function openSettingSection(sec) {
+    const root = document.getElementById('st-root');
+    if (!root) return;
+    const meta = SETTINGS_MENU.find(m => m.id === sec) || SETTINGS_MENU[0];
     const u = (auth && auth.user) || null;
     const mute = parse('kz_notif_mute', []);
     const bms = parse('kz_bookmarks', []);
@@ -3399,6 +3477,7 @@ window.addEventListener('appinstalled', () => {
       <div class="st-kv"><span>Nama</span><strong>${esc(u.name || '-')}</strong></div>
       <div class="st-kv"><span>Email</span><strong>${esc(u.email || '-')}</strong></div>
       <div class="st-kv"><span>Bergabung</span><strong>${esc(fmtJoined(u.createdAt) || '-')}</strong></div>
+      <button class="pf-btn ghost" id="st-avatar">Ubah avatar</button>
       <button class="pf-btn danger" id="st-logout">Keluar dari akun</button>`
       : `<p class="st-note">Kamu belum masuk. Masuk dengan Google biar data bacamu tersinkron ke akun.</p><button class="pf-btn gold" id="st-goto-profile">Masuk sekarang</button>`;
     const bacaBody = `
@@ -3408,15 +3487,21 @@ window.addEventListener('appinstalled', () => {
       <input type="range" id="st-bright" min="50" max="100" step="5" value="${parseInt(rawGet('kz_brightness') || '100')}"></div>`;
     const notifBody = mute.length ? mute.map(s => `<div class="st-item"><div class="st-item-main"><div class="st-item-title">${esc(titleOf(s))}</div><div class="st-item-sub">Notifikasi chapter baru dimatikan untuk seri ini</div></div><button class="pf-btn ghost sm" data-unmute="${esc(s)}">Aktifkan</button></div>`).join('')
       : '<p class="st-note">Semua seri favoritmu notifikasinya aktif. Update chapter baru muncul di lonceng notifikasi di atas.</p>';
-    root.innerHTML =
-      stRow('akun', 'Akun', 'Nama, email, dan foto profil', akunBody, true) +
-      stRow('baca', 'Baca', 'Lanjut otomatis, hemat data, dan kecerahan', bacaBody, false) +
-      stRow('notif', 'Notifikasi', 'Chapter baru dari komik favorit', notifBody, false) +
-      stRow('privasi', 'Privasi', 'Kebijakan privasi KomikZone', '<button class="pf-btn ghost" id="st-privacy">Buka Kebijakan Privasi</button>', false) +
-      stRow('tentang', 'Tentang', 'Versi aplikasi dan pembuat', '<p class="st-note">KomikZone — baca manga, manhwa & manhua online gratis.<br>Dibuat oleh: Didi Purnomo, Mahasiswa Informatika, UIN K.H. Abdurrahman Wahid Pekalongan.</p>', false);
-    root.querySelectorAll('.st-head').forEach(h => h.addEventListener('click', () => h.parentElement.classList.toggle('open')));
+    const privasiBody = '<p class="st-note">Data bacamu tersimpan di perangkat ini, dan bila kamu masuk, tersinkron ke akun Google kamu. KomikZone tidak menjual data pengguna. Detail lengkapnya ada di Kebijakan Privasi.</p><button class="pf-btn ghost" id="st-privacy">Buka Kebijakan Privasi</button>';
+    const taste = parse('kz_taste', []);
+    const seleraBody = `<p class="st-note">Pilih genre favoritmu — genre pilihanmu didahulukan di strip genre halaman beranda.</p>
+      <div class="st-chips">${GENRES_DEFAULT.map(g => `<button class="st-chip ${taste.includes(g.name) ? 'on' : ''}" data-genre="${esc(g.name)}">${esc(g.name)}</button>`).join('')}</div>
+      <p class="st-note" id="st-taste-count">${taste.length} genre dipilih</p>`;
+    const tentangBody = '<p class="st-note">KomikZone — baca manga, manhwa & manhua online gratis.<br>Dibuat oleh: Didi Purnomo, Mahasiswa Informatika, UIN K.H. Abdurrahman Wahid Pekalongan.</p>';
+    const bodies = { akun: akunBody, baca: bacaBody, notif: notifBody, privasi: privasiBody, selera: seleraBody, tentang: tentangBody };
+    root.innerHTML = `
+      <div class="st-sub-head"><button class="pf-back" id="st-back" aria-label="Kembali">${ico('<path d="m15 18-6-6 6-6"/>')}</button><div><div class="st-sub-title">${esc(meta.title)}</div><div class="st-sub-sub">${esc(meta.sub)}</div></div></div>
+      <div class="st-sub-body">${bodies[sec] || ''}</div>`;
+    document.getElementById('st-back').onclick = () => renderSettings();
     const lo = document.getElementById('st-logout');
     if (lo) lo.onclick = () => { doLogout(false); navigate('profile'); };
+    const av = document.getElementById('st-avatar');
+    if (av) av.onclick = () => openAvatarModal();
     const gp = document.getElementById('st-goto-profile');
     if (gp) gp.onclick = () => navigate('profile');
     const pv = document.getElementById('st-privacy');
@@ -3443,11 +3528,66 @@ window.addEventListener('appinstalled', () => {
       const slug = b.dataset.unmute;
       const next = parse('kz_notif_mute', []).filter(x => x !== slug);
       try { localStorage.setItem('kz_notif_mute', JSON.stringify(next)); } catch { }
-      renderSettings();
+      openSettingSection('notif');
       showToast('Notifikasi seri diaktifkan lagi', 1800);
     }));
+    root.querySelectorAll('[data-genre]').forEach(b => b.addEventListener('click', () => {
+      const g = b.dataset.genre;
+      let cur = parse('kz_taste', []);
+      cur = cur.includes(g) ? cur.filter(x => x !== g) : [...cur, g];
+      try { localStorage.setItem('kz_taste', JSON.stringify(cur)); } catch { }
+      b.classList.toggle('on', cur.includes(g));
+      const c = document.getElementById('st-taste-count');
+      if (c) c.textContent = `${cur.length} genre dipilih`;
+    }));
+  }
+  /* ─── Halaman Aura & Lencana ─── */
+  let auraFilter = 'all';
+  function renderAuraPage() {
+    const root = document.getElementById('au-root');
+    if (!root) return;
+    const st = pfStats();
+    const u = (auth && auth.user) || null;
+    const isOwner = !!u && (u.email || '').toLowerCase() === 'dknimelol@gmail.com';
+    const real = auraInfo(st);
+    const aura = isOwner ? { pts: 'MAX', rank: 'National Level', next: null, pct: 100, left: 0 } : real;
+    const bctx = { ...st, pts: real.pts };
+    const isEarned = b => isOwner || b.test(bctx);
+    const earnedCount = BADGES.filter(isEarned).length;
+    const FILTERS = [['all', 'Semua'], ['mine', 'Punyaku'], ['Common', 'Common'], ['Rare', 'Rare'], ['Epic', 'Epic'], ['Legendary', 'Legendary']];
+    const GROUPS = ['Hunter', 'Librarian', 'Adventurer', 'Pembaca', 'Pertama Kali', 'Spesial'];
+    const visible = BADGES.filter(b => auraFilter === 'all' ? true : auraFilter === 'mine' ? isEarned(b) : b.tier === auraFilter);
+    const tile = b => { const got = isEarned(b); return `<div class="au-badge ${got ? 'got' : 'lock'}">
+      <span class="au-badge-ic" ${got ? `style="background:linear-gradient(135deg,${b.g[0]},${b.g[1]})"` : ''}>${ico(b.icon)}</span>
+      <span class="au-badge-name">${esc(b.name)}</span>
+      <span class="au-badge-tier" style="color:${TIER_COLORS[b.tier]}">${esc(b.tier)}</span>
+      <span class="au-badge-desc">${esc(b.desc)}</span>
+    </div>`; };
+    root.innerHTML = `
+    <div class="pf-aura">
+      <div class="pf-aura-top">
+        <span class="pf-aura-ic">${ico(P_SPARK)}</span>
+        <span class="pf-aura-pts"><strong>${aura.pts}</strong> Aura</span>
+        <span class="pf-aura-rank">${esc(aura.rank === 'National Level' ? 'National Level' : 'Hunter ' + aura.rank)}</span>
+      </div>
+      <div class="pf-aura-bar"><div class="pf-aura-fill" style="width:${aura.pct}%"></div></div>
+      <div class="pf-aura-sub"><span>${aura.next ? `${aura.left} aura lagi buat naik ke ${esc(aura.next.r === 'National Level' ? 'National Level' : 'Hunter ' + aura.next.r)}` : 'Kamu sudah di peringkat tertinggi. Luar biasa!'}</span></div>
+    </div>
+    <div class="pf-sec-title">CARA DAPAT AURA</div>
+    <div class="au-ways">
+      <div class="au-way"><span class="au-way-ic">${ico(IC_BOOK)}</span><span class="au-way-txt">Baca chapter</span><strong>+10</strong></div>
+      <div class="au-way"><span class="au-way-ic">${ico(IC_BM)}</span><span class="au-way-txt">Simpan bookmark</span><strong>+5</strong></div>
+      <div class="au-way"><span class="au-way-ic">${ico(IC_COMPASS)}</span><span class="au-way-txt">Baca judul baru</span><strong>+2</strong></div>
+      <div class="au-way"><span class="au-way-ic">${ico(IC_FLAME)}</span><span class="au-way-txt">Streak harian</span><strong>+20</strong></div>
+    </div>
+    <div class="pf-sec-title">LENCANA — KAMU PUNYA ${earnedCount} DARI ${BADGES.length}</div>
+    <div class="au-filters">${FILTERS.map(f => `<button class="au-fchip ${auraFilter === f[0] ? 'on' : ''}" data-aufilter="${f[0]}">${f[1]}</button>`).join('')}</div>
+    ${GROUPS.map(g => { const items = visible.filter(b => b.group === g); if (!items.length) return ''; return `<div class="au-group"><div class="au-group-title">${esc(g)} <span>${items.filter(isEarned).length}/${items.length}</span></div><div class="au-grid">${items.map(tile).join('')}</div></div>`; }).join('') || '<div class="pf-empty">Tidak ada lencana di filter ini.</div>'}
+    `;
+    root.querySelectorAll('[data-aufilter]').forEach(b => b.onclick = () => { auraFilter = b.dataset.aufilter; renderAuraPage(); });
   }
   window.__kzRenderProfile = () => { renderProfile(); renderSettings(); };
+  window.__kzRenderAura = () => renderAuraPage();
 
   function init() {
     renderAccount();

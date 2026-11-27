@@ -5521,3 +5521,45 @@ body.in-reader .reader-floatnav.rfn-hidden {
 .pf-badge-ic { width: 27px; height: 27px; border-radius: 8px; }
 .pf-badge-name { font-size: .88rem; }
 .pf-tab { padding: .6rem; font-size: .93rem; }
+
+/* ─── PENGATURAN: MENU + SUB-HALAMAN ALA SHINIGAMI ─── */
+.st-menu { display: flex; flex-direction: column; gap: .55rem; }
+.st-mrow { display: flex; align-items: center; gap: .8rem; width: 100%; text-align: left; background: #16120d; border: 1px solid #241d12; border-radius: 14px; padding: .8rem .9rem; cursor: pointer; color: var(--hatch-widget-text, #f3ead8); }
+.st-mrow-ic { width: 36px; height: 36px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #221a0e; color: #FFB400; }
+.st-mrow-ic .ic { width: 19px; height: 19px; }
+.st-mrow-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: .1rem; }
+.st-mrow-title { font-weight: 700; font-size: .98rem; }
+.st-mrow-sub { font-size: .8rem; opacity: .62; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-mrow-chev { opacity: .45; display: flex; }
+.st-mrow-chev .ic { width: 18px; height: 18px; }
+.st-sub-head { display: flex; align-items: center; gap: .7rem; margin: 2px 0 14px; }
+.st-sub-title { font-size: 1.12rem; font-weight: 800; }
+.st-sub-sub { font-size: .82rem; opacity: .62; }
+.st-sub-body { display: flex; flex-direction: column; gap: .6rem; }
+.st-chips { display: flex; flex-wrap: wrap; gap: .45rem; }
+.st-chip { padding: .42rem .8rem; border-radius: 99px; border: 1px solid #2c2415; background: #171310; color: inherit; font-size: .85rem; cursor: pointer; }
+.st-chip.on { background: linear-gradient(135deg, #FFC21A, #FF9E00); color: #1a1200; border-color: transparent; font-weight: 700; }
+
+/* ─── AURA & LENCANA ─── */
+#pf-aura-card { cursor: pointer; }
+.au-ways { display: flex; flex-direction: column; gap: .5rem; margin-bottom: 16px; }
+.au-way { display: flex; align-items: center; gap: .7rem; background: #16120d; border: 1px solid #241d12; border-radius: 12px; padding: .6rem .8rem; }
+.au-way-ic { width: 30px; height: 30px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: #221a0e; color: #FFB400; }
+.au-way-ic .ic { width: 16px; height: 16px; }
+.au-way-txt { flex: 1; font-size: .92rem; }
+.au-way strong { color: #FFB400; }
+.au-filters { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 14px; }
+.au-fchip { padding: .38rem .75rem; border-radius: 99px; border: 1px solid #2c2415; background: #171310; color: inherit; font-size: .82rem; cursor: pointer; }
+.au-fchip.on { background: linear-gradient(135deg, #FFC21A, #FF9E00); color: #1a1200; border-color: transparent; font-weight: 700; }
+.au-group { margin-bottom: 16px; }
+.au-group-title { font-weight: 800; font-size: .95rem; margin-bottom: .55rem; display: flex; justify-content: space-between; }
+.au-group-title span { opacity: .55; font-weight: 600; font-size: .82rem; }
+.au-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: .55rem; }
+.au-badge { background: #16120d; border: 1px solid #241d12; border-radius: 13px; padding: .7rem .5rem .6rem; display: flex; flex-direction: column; align-items: center; text-align: center; gap: .22rem; }
+.au-badge-ic { width: 40px; height: 40px; border-radius: 11px; display: flex; align-items: center; justify-content: center; background: #241d12; color: #fff; margin-bottom: .15rem; }
+.au-badge-ic .ic { width: 20px; height: 20px; }
+.au-badge.lock { opacity: .48; }
+.au-badge-name { font-size: .8rem; font-weight: 700; line-height: 1.25; }
+.au-badge-tier { font-size: .68rem; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; }
+.au-badge-desc { font-size: .7rem; opacity: .6; line-height: 1.3; }
+.pf-av-upload { cursor: pointer; }

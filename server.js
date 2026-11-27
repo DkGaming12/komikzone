@@ -1191,7 +1191,7 @@ app.put('/api/sync', authJson, kzAuth, async (req, res) => {
 });
 
 /* ── Normal SPA fallback for other routes ── */
-app.get(/^\/(explore|top|all-series|genre|bookmark|jadwal|profil|pengaturan|p)(\/[^.]*)?$/, (req, res) => {
+app.get(/^\/(explore|top|all-series|genre|bookmark|jadwal|profil|pengaturan|aura|p)(\/[^.]*)?$/, (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
