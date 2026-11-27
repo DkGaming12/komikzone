@@ -5494,3 +5494,30 @@ body.in-reader .reader-floatnav.rfn-hidden {
 .sr-sort { margin-left: 0; background: #1d1a15; border: 1px solid rgba(255,255,255,.09); border-radius: 12px; padding: .68rem .9rem; font-weight: 700; font-size: .93rem; }
 .sr-bm { display: inline-flex; align-items: center; gap: .3rem; font-weight: 600; opacity: .85; }
 .sr-bm-ic { width: 13px; height: 13px; }
+
+/* ─── PROFIL CLEAN & KOMPAK ALA SHINIGAMI (2026-11-28) ─── */
+.pf-hero { background: none; border: 0; border-radius: 0; padding: 0; margin: 2px 0 12px; }
+.pf-head { gap: .9rem; align-items: center; }
+.pf-name { font-size: 1.3rem; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.pf-chip { font-size: .62rem; font-weight: 800; letter-spacing: .06em; padding: .22rem .5rem; border-radius: 7px; background: linear-gradient(135deg, #8b5cf6, #6d28d9); color: #fff; }
+.pf-chip.owner { background: linear-gradient(135deg, #FFC21A, #FF9E00); color: #1a1200; }
+.pf-mail { font-size: .88rem; }
+.pf-joined { font-size: .82rem; }
+.pf-ava-edit { width: 26px; height: 26px; }
+.pf-ava-edit .ic { width: 13px; height: 13px; }
+.pf-actions { gap: .6rem; }
+.pf-btn { padding: .66rem .8rem; font-size: .92rem; border-radius: 12px; background: #171310; }
+.pf-stats { gap: .55rem; margin-bottom: 12px; }
+.pf-stat { padding: .66rem .2rem .58rem; border-radius: 13px; background: #16120d; }
+.pf-stat-num { font-size: 1.3rem; }
+.pf-stat-lbl { font-size: .76rem; margin-top: .14rem; }
+.pf-aura { padding: .78rem .95rem .72rem; border-radius: 15px; background: #16120d; margin-bottom: 16px; }
+.pf-aura-pts strong { font-size: 1.28rem; }
+.pf-aura-bar { height: 6px; margin: .58rem 0 .42rem; }
+.pf-aura-sub { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+.pf-aura-chev { font-size: 1.05rem; opacity: .6; }
+.pf-badges { gap: .5rem; margin-bottom: 18px; }
+.pf-badge { padding: .3rem .78rem .3rem .3rem; gap: .5rem; }
+.pf-badge-ic { width: 27px; height: 27px; border-radius: 8px; }
+.pf-badge-name { font-size: .88rem; }
+.pf-tab { padding: .6rem; font-size: .93rem; }
