@@ -3183,6 +3183,13 @@ window.addEventListener('appinstalled', () => {
     if (isNaN(d)) return '';
     return `Gabung ${MONTHS_ID[d.getMonth()]} ${d.getFullYear()}`;
   }
+  const MON_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  function fmtJoinedFull(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d)) return '';
+    return `Gabung ${d.getDate()} ${MON_SHORT[d.getMonth()]} ${d.getFullYear()}`;
+  }
   function fmtAgo(ts) {
     const s = Math.max(1, Math.floor((Date.now() - (ts || 0)) / 1000));
     if (s < 3600) return `${Math.max(1, Math.floor(s / 60))} menit lalu`;
@@ -3261,8 +3268,14 @@ window.addEventListener('appinstalled', () => {
       if (!st.bookmarks.length) return '<div class="pf-empty">Belum ada komik tersimpan. Simpan komik favoritmu dari halaman detailnya.</div>';
       return st.bookmarks.map(b => {
         const h = st.history.find(x => x.mangaSlug === b.slug);
-        const sub = h ? `Terakhir: ${h.chapterTitle || 'chapter'} • ${fmtAgo(h.time)}` : (b.totalCh ? `${b.totalCh} chapter • belum dibaca` : 'Belum dibaca');
-        return pfRow(b.img, b.title, sub, b.slug);
+        const chNum = h ? (parseInt(String(h.chapterTitle || '').replace(/[^0-9]/g, ''), 10) || 0) : 0;
+        const total = b.totalCh || 0;
+        const pct = total && chNum ? Math.min(100, Math.round(chNum / total * 100)) : 0;
+        const sub = h ? `Ch. ${chNum} dari ${total || '?'}` : (total ? `${total} chapter • belum dibaca` : 'Belum dibaca');
+        return `<button class="pf-row" data-pf-slug="${esc(b.slug || '')}">
+          <span class="pf-row-img">${b.img ? `<img src="${esc(b.img)}" loading="lazy" alt="">` : ''}</span>
+          <span class="pf-row-main"><span class="pf-row-title">${esc(b.title || '')}</span><span class="pf-row-sub">${esc(sub)}</span>${total ? `<span class="pf-row-prog"><i style="width:${pct}%"></i></span>` : ''}${h ? `<span class="pf-row-ago">Dibaca ${esc(fmtAgo(h.time))}</span>` : ''}</span>
+        </button>`;
       }).join('');
     }
     if (!st.history.length) return '<div class="pf-empty">Belum ada riwayat baca. Mulai baca komik pertamamu yuk.</div>';
@@ -3300,20 +3313,20 @@ window.addEventListener('appinstalled', () => {
       { name: 'Owner', desc: 'Pemilik KomikZone', g: ['#f59e0b', '#dc2626'], icon: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1 1 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>' },
       { name: 'King', desc: 'Raja KomikZone', g: ['#fbbf24', '#b45309'], icon: '<path d="M11.56 3.27a.5.5 0 0 1 .88 0l2.95 5.24a1 1 0 0 0 1.52.28l3.5-3.18a.5.5 0 0 1 .84.54l-1.83 9.55a2 2 0 0 1-1.97 1.63H6.55a2 2 0 0 1-1.97-1.63L2.75 6.15a.5.5 0 0 1 .84-.54l3.5 3.18a1 1 0 0 0 1.52-.28z"/><path d="M5 21h14"/>' },
     ];
+    const handle = '@' + String(u.email || 'pembaca').split('@')[0];
     root.innerHTML = `
-    <div class="pf-hero">
-      <div class="pf-head">
-        <div class="pf-ava-wrap">${avatarHtml(80)}<button class="pf-ava-edit" id="pf-ava-edit" aria-label="Ubah avatar">${ico(P_PEN)}</button></div>
-        <div class="pf-id">
-          <div class="pf-name">${esc(u.name || 'Pembaca')} <span class="pf-chip ${isOwner ? 'owner' : ''}">${isOwner ? 'OWNER' : esc(aura.rank)}</span></div>
-          <div class="pf-mail">${esc(u.email || '')}</div>
-          <div class="pf-joined">${esc(fmtJoined(u.createdAt))}</div>
-        </div>
+    <div class="pf-banner"><button class="pf-banner-edit" id="pf-banner-edit" aria-label="Ubah avatar">${ico(P_PEN)}</button></div>
+    <div class="pf-idrow">
+      <div class="pf-ava-wrap">${avatarHtml(88)}<button class="pf-ava-edit" id="pf-ava-edit" aria-label="Ubah avatar">${ico(P_PEN)}</button></div>
+      <div class="pf-id">
+        <div class="pf-name">${esc(u.name || 'Pembaca')}${isOwner ? ' <span class="pf-chip owner">OWNER</span>' : ''}</div>
+        <div class="pf-handle">${esc(handle)}</div>
+        <div class="pf-joined">${esc(fmtJoinedFull(u.createdAt))}</div>
       </div>
-      <div class="pf-actions">
-        <button class="pf-btn" id="pf-btn-avatar">${ico(P_USER)} Ubah avatar</button>
-        <button class="pf-btn" id="pf-btn-settings">${ico(P_GEAR)} Pengaturan</button>
-      </div>
+    </div>
+    <div class="pf-actions">
+      <button class="pf-btn" id="pf-btn-avatar">${ico(P_USER)} Ubah avatar</button>
+      <button class="pf-btn" id="pf-btn-settings">${ico(P_GEAR)} Pengaturan</button>
     </div>
     <div class="pf-stats">
       <div class="pf-stat"><div class="pf-stat-num gold">${st.history.length}</div><div class="pf-stat-lbl">Riwayat</div></div>
@@ -3322,13 +3335,15 @@ window.addEventListener('appinstalled', () => {
       <div class="pf-stat"><div class="pf-stat-num gold">${st.streak}</div><div class="pf-stat-lbl">Streak</div></div>
     </div>
     <div class="pf-aura" id="pf-aura-card" title="Lihat Aura & Lencana">
-      <div class="pf-aura-top">
-        <span class="pf-aura-ic">${ico(P_SPARK)}</span>
-        <span class="pf-aura-pts"><strong>${aura.pts}</strong> Aura</span>
-        <span class="pf-aura-rank">${esc(aura.rank === 'National Level' ? 'National Level' : 'Hunter ' + aura.rank)}</span>
+      <span class="pf-aura-star"><svg viewBox="0 0 24 24" fill="#FFB400" aria-hidden="true"><path d="M12 0l2.6 9.4L24 12l-9.4 2.6L12 24l-2.6-9.4L0 12l9.4-2.6z"/></svg></span>
+      <div class="pf-aura-main">
+        <div class="pf-aura-top">
+          <span class="pf-aura-pts"><strong>${aura.pts}</strong> Aura</span>
+          <span class="pf-aura-rank">${esc(aura.rank === 'National Level' ? 'National Level' : 'Hunter ' + aura.rank)}</span>
+        </div>
+        <div class="pf-aura-bar"><div class="pf-aura-fill" style="width:${aura.pct}%"></div></div>
+        <div class="pf-aura-sub"><span>${aura.next ? `${aura.left} aura lagi buat naik ke ${esc(aura.next.r === 'National Level' ? 'National Level' : 'Hunter ' + aura.next.r)}` : 'Kamu sudah di peringkat tertinggi. Luar biasa!'}</span><span class="pf-aura-chev">›</span></div>
       </div>
-      <div class="pf-aura-bar"><div class="pf-aura-fill" style="width:${aura.pct}%"></div></div>
-      <div class="pf-aura-sub"><span>${aura.next ? `${aura.left} aura lagi buat naik ke ${esc(aura.next.r === 'National Level' ? 'National Level' : 'Hunter ' + aura.next.r)}` : 'Kamu sudah di peringkat tertinggi. Luar biasa!'}</span>${aura.next ? '<span class="pf-aura-chev">›</span>' : ''}</div>
     </div>
     <div class="pf-sec-title">LENCANA</div>
     <div class="pf-badges">
@@ -3343,6 +3358,7 @@ window.addEventListener('appinstalled', () => {
     <div class="pf-list" id="pf-list">${pfListHtml(st)}</div>`;
     const openAv = () => openAvatarModal();
     document.getElementById('pf-ava-edit')?.addEventListener('click', openAv);
+    document.getElementById('pf-banner-edit')?.addEventListener('click', openAv);
     document.getElementById('pf-btn-avatar')?.addEventListener('click', openAv);
     document.getElementById('pf-btn-settings')?.addEventListener('click', () => navigate('settings'));
     document.getElementById('pf-aura-card')?.addEventListener('click', () => navigate('aura'));
@@ -3565,13 +3581,15 @@ window.addEventListener('appinstalled', () => {
     </div>`; };
     root.innerHTML = `
     <div class="pf-aura">
-      <div class="pf-aura-top">
-        <span class="pf-aura-ic">${ico(P_SPARK)}</span>
-        <span class="pf-aura-pts"><strong>${aura.pts}</strong> Aura</span>
-        <span class="pf-aura-rank">${esc(aura.rank === 'National Level' ? 'National Level' : 'Hunter ' + aura.rank)}</span>
+      <span class="pf-aura-star"><svg viewBox="0 0 24 24" fill="#FFB400" aria-hidden="true"><path d="M12 0l2.6 9.4L24 12l-9.4 2.6L12 24l-2.6-9.4L0 12l9.4-2.6z"/></svg></span>
+      <div class="pf-aura-main">
+        <div class="pf-aura-top">
+          <span class="pf-aura-pts"><strong>${aura.pts}</strong> Aura</span>
+          <span class="pf-aura-rank">${esc(aura.rank === 'National Level' ? 'National Level' : 'Hunter ' + aura.rank)}</span>
+        </div>
+        <div class="pf-aura-bar"><div class="pf-aura-fill" style="width:${aura.pct}%"></div></div>
+        <div class="pf-aura-sub"><span>${aura.next ? `${aura.left} aura lagi buat naik ke ${esc(aura.next.r === 'National Level' ? 'National Level' : 'Hunter ' + aura.next.r)}` : 'Kamu sudah di peringkat tertinggi. Luar biasa!'}</span></div>
       </div>
-      <div class="pf-aura-bar"><div class="pf-aura-fill" style="width:${aura.pct}%"></div></div>
-      <div class="pf-aura-sub"><span>${aura.next ? `${aura.left} aura lagi buat naik ke ${esc(aura.next.r === 'National Level' ? 'National Level' : 'Hunter ' + aura.next.r)}` : 'Kamu sudah di peringkat tertinggi. Luar biasa!'}</span></div>
     </div>
     <div class="pf-sec-title">CARA DAPAT AURA</div>
     <div class="au-ways">
