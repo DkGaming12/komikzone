@@ -58,7 +58,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@600;700;800;900&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=20261122detail" />
+  <link rel="stylesheet" href="/style.css?v=20261128profile" />
 </head>
 
 <body class="no-select no-drag">
@@ -128,6 +128,7 @@
       <a class="ntab" data-nav="genre">Genre</a>
       <a class="ntab" data-nav="allseries">All Series</a>
       <a class="ntab" data-nav="library">Library</a>
+      <a class="ntab" data-nav="profile">Profil</a>
     </div>
   </header>
 
@@ -140,6 +141,7 @@
     <a class="mlink" data-nav="genre"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg> Genre</a>
     <a class="mlink" data-nav="allseries"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg> All Series</a>
     <a class="mlink" data-nav="library"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg> Library Favorit</a>
+    <a class="mlink" data-nav="profile"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Profil</a>
     <div class="mmenu-online">
       <span class="online-dot"></span>
       <span class="mmenu-online-count" id="mmenu-online-count">—</span>
@@ -460,6 +462,20 @@
       </div>
     </div>
 
+    <!-- PROFIL -->
+    <div id="pg-profile" class="pg">
+      <div id="pf-root"><!-- JS: profil / tamu --></div>
+    </div>
+
+    <!-- PENGATURAN -->
+    <div id="pg-settings" class="pg">
+      <div class="pg-header pf-set-head">
+        <button class="pf-back" data-nav="profile" aria-label="Kembali"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+        <h1>Pengaturan</h1>
+      </div>
+      <div id="st-root"><!-- JS: pengaturan --></div>
+    </div>
+
     <!-- GENRE -->
     <div id="pg-genre" class="pg">
       <div class="pg-header">
@@ -632,6 +648,13 @@
       </svg>
       <span>All Series</span>
     </a>
+    <a class="bnav-i" data-nav="profile">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+        <circle cx="12" cy="7" r="4" />
+      </svg>
+      <span>Profil</span>
+    </a>
   </nav>
 
   <!-- Footer -->
@@ -724,7 +747,7 @@
       });
     }
   </script>
-  <script src="/app.js?v=20261122detail"></script>
+  <script src="/app.js?v=20261128profile"></script>
 </body>
 
 </html>

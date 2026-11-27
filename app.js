@@ -84,7 +84,9 @@ const PAGE_PATHS = {
   allseries: { path: '/all-series', title: 'All Series' },
   genre: { path: '/genre', title: 'Genre Komik' },
   library: { path: '/bookmark', title: 'Library Favorit' },
-  schedule: { path: '/jadwal', title: 'Jadwal Update Komik' }
+  schedule: { path: '/jadwal', title: 'Jadwal Update Komik' },
+  profile: { path: '/profil', title: 'Profil' },
+  settings: { path: '/pengaturan', title: 'Pengaturan' }
 };
 const DEFAULT_TITLE = document.title;
 let _navPushed = false;
@@ -147,6 +149,8 @@ function routeFromPath() {
   if (p === '/genre') return navigate('genre');
   if (p === '/bookmark') return navigate('library');
   if (p === '/jadwal') return navigate('schedule');
+  if (p === '/profil') return navigate('profile');
+  if (p === '/pengaturan') return navigate('settings');
   let m;
   if ((m = p.match(/^\/genre\/([^/]+)$/))) return loadGenre(m[1], m[1].replace(/-/g, ' '), 1);
   if ((m = p.match(/^\/manga\/([^/]+)$/))) return openDetail(m[1]);
@@ -2099,6 +2103,7 @@ function navigate(name) {
   if (name === 'allseries' && !$('all-grid').children.length) loadAllSeries(1);
   if (name === 'genre' && !$('genre-grid').children.length) buildGenreTiles();
   if (name === 'library') renderLibrary();
+  if (name === 'profile' || name === 'settings') window.__kzRenderProfile?.();
 
   // URL + judul tab untuk halaman utama (detail/reader/genre diatur sendiri)
   if (PAGE_PATHS[name]) setUrl(PAGE_PATHS[name].path, PAGE_PATHS[name].title);
@@ -2779,7 +2784,7 @@ window.addEventListener('appinstalled', () => {
    Tamu tetap lokal seperti biasa. Token sesi disimpan di kz_auth.
 ───────────────────────────────────────────────────── */
 (function () {
-  const SYNC_KEYS = ['kz_bookmarks', 'kz_history', 'kz_read_stats', 'kz_ch_read', 'kz_notif_seen', 'kz_notif_mute'];
+  const SYNC_KEYS = ['kz_bookmarks', 'kz_history', 'kz_read_stats', 'kz_ch_read', 'kz_notif_seen', 'kz_notif_mute', 'kz_avatar'];
   const rawSet = localStorage.setItem.bind(localStorage);
   const rawRemove = localStorage.removeItem.bind(localStorage);
   const rawGet = localStorage.getItem.bind(localStorage);
@@ -2800,6 +2805,7 @@ window.addEventListener('appinstalled', () => {
       chRead: parseInt(rawGet('kz_ch_read') || '0') || 0,
       notifSeen: parse('kz_notif_seen', {}),
       notifMute: parse('kz_notif_mute', []),
+      avatar: parse('kz_avatar', null),
     };
   }
 
@@ -2811,6 +2817,7 @@ window.addEventListener('appinstalled', () => {
     rawSet('kz_ch_read', String(d.chRead || 0));
     rawSet('kz_notif_seen', JSON.stringify(d.notifSeen || {}));
     rawSet('kz_notif_mute', JSON.stringify(d.notifMute || []));
+    if (d.avatar) rawSet('kz_avatar', JSON.stringify(d.avatar));
     try { if (typeof renderLibrary === 'function') renderLibrary(); } catch { }
     try { if (typeof renderHistory === 'function') renderHistory(); } catch { }
   }
@@ -2839,6 +2846,7 @@ window.addEventListener('appinstalled', () => {
       chRead: Math.max(local.chRead || 0, remote.chRead || 0),
       notifSeen,
       notifMute,
+      avatar: local.avatar || remote.avatar || null,
     };
   }
 
@@ -2877,6 +2885,10 @@ window.addEventListener('appinstalled', () => {
       if (r.status === 401) { doLogout(true); return; }
       if (r.ok) {
         const j = await r.json();
+        if (j.profile && auth) {
+          auth.user = { ...(auth.user || {}), name: j.profile.name || (auth.user || {}).name, email: j.profile.email || (auth.user || {}).email, picture: j.profile.picture || (auth.user || {}).picture, createdAt: j.profile.createdAt || (auth.user || {}).createdAt };
+          rawSet('kz_auth', JSON.stringify(auth));
+        }
         const merged = mergeData(collectLocal(), j.data);
         applyData(merged);
         await pushSync();
@@ -2911,6 +2923,7 @@ window.addEventListener('appinstalled', () => {
     auth = null;
     rawRemove('kz_auth');
     renderAccount();
+    renderProfile();
     if (!silent) showToast('Kamu sudah keluar. Data di HP ini tetap ada.', 2400);
   }
 
@@ -2924,7 +2937,7 @@ window.addEventListener('appinstalled', () => {
     if (auth && auth.user) {
       const u = auth.user;
       box.innerHTML = `<div class="kz-acc-card">
-        ${u.picture ? `<img src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">` : ''}
+        ${avatarHtml(46)}
         <div class="kz-acc-info">
           <div class="kz-acc-name">${esc(u.name || 'Pembaca')}</div>
           <div class="kz-acc-mail">${esc(u.email || '')}</div>
@@ -2939,13 +2952,13 @@ window.addEventListener('appinstalled', () => {
         <div class="kz-acc-note"><strong>Masuk dengan Google</strong> biar Library & riwayat bacamu tersimpan di akun — ganti HP pun tetap aman.</div>
         <span id="kz-google-btn"></span>
       </div>`;
-      initGoogleButton();
+      initGoogleButton(document.getElementById('kz-google-btn'));
     }
+    renderProfile();
   }
 
   let gisStarted = false;
-  async function initGoogleButton() {
-    const holder = document.getElementById('kz-google-btn');
+  async function initGoogleButton(holder) {
     if (!holder) return;
     const inApp = /KomikZoneAndroid/.test(navigator.userAgent);
     if (inApp) {
@@ -2961,7 +2974,7 @@ window.addEventListener('appinstalled', () => {
     }
     try {
       const cfg = await (await fetch(`${apiBase()}/api/auth/config`)).json();
-      if (!cfg.enabled || !cfg.clientId) { const card = holder.closest('.kz-acc-card'); if (card) card.style.display = 'none'; return; }
+      if (!cfg.enabled || !cfg.clientId) { const card = holder.closest('.kz-acc-card, .pf-guest-card'); if (card) card.style.display = 'none'; return; }
       if (!gisStarted) {
         gisStarted = true;
         await new Promise((resolve, reject) => {
@@ -2979,9 +2992,312 @@ window.addEventListener('appinstalled', () => {
       holder.innerHTML = '';
       google.accounts.id.renderButton(holder, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with' });
     } catch { /* GIS gagal dimuat: kartu login disembunyikan */
-      const card = holder.closest('.kz-acc-card'); if (card) card.style.display = 'none';
+      const card = holder.closest('.kz-acc-card, .pf-guest-card'); if (card) card.style.display = 'none';
     }
   }
+
+  /* ─── PROFIL & PENGATURAN ─── */
+  const MONTHS_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  const ico = (p) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+  const P_USER = '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>';
+  const P_GEAR = '<circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.2 4.2l2.8 2.8M17 17l2.8 2.8M1 12h4M19 12h4M4.2 19.8 7 17M17 7l2.8-2.8"/>';
+  const P_PEN = '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>';
+  const P_CHEV = '<path d="m9 18 6-6-6-6"/>';
+  const P_SPARK = '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>';
+  const FRAMES = [
+    { id: 'emas', name: 'Emas', css: 'linear-gradient(135deg,#ffe9a8,#ffb400 45%,#b97e00)' },
+    { id: 'none', name: 'Tanpa bingkai', css: 'transparent' },
+    { id: 'perak', name: 'Perak', css: 'linear-gradient(135deg,#ffffff,#aeb6c2 50%,#6e7683)' },
+    { id: 'api', name: 'Api', css: 'linear-gradient(135deg,#ffd29b,#ff7847 50%,#c81e1e)' },
+    { id: 'langit', name: 'Langit', css: 'linear-gradient(135deg,#bfe3ff,#38bdf8 50%,#1d4ed8)' },
+    { id: 'ungu', name: 'Ungu', css: 'linear-gradient(135deg,#ecd9ff,#a855f7 50%,#6d28d9)' },
+  ];
+  const PRESET_HUES = [45, 200, 265, 340, 150, 15, 95, 220];
+
+  function getAvatarPref() {
+    const p = parse('kz_avatar', null);
+    return { t: (p && p.t) || 'google', hue: (p && p.hue) || 45, f: (p && p.f) || 'emas' };
+  }
+  function frameCss(id) { const fr = FRAMES.find(x => x.id === id); return fr ? fr.css : 'transparent'; }
+  function avatarHtml(size, pref, user) {
+    const pr = pref || getAvatarPref();
+    const u = user || (auth && auth.user) || {};
+    const initial = esc(String(u.name || 'K').trim().charAt(0).toUpperCase() || 'K');
+    let inner;
+    if (pr.t === 'google' && u.picture) inner = `<img src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">`;
+    else if (pr.t === 'preset') inner = `<span class="pf-ava-letter" style="background:linear-gradient(135deg,hsl(${pr.hue} 85% 62%),hsl(${(pr.hue + 40) % 360} 80% 42%))">${initial}</span>`;
+    else if (u.picture) inner = `<img src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer">`;
+    else inner = `<span class="pf-ava-letter" style="background:linear-gradient(135deg,#ffd97a,#ffb400)">${initial}</span>`;
+    return `<span class="pf-ava f-${esc(pr.f)}" style="width:${size}px;height:${size}px;--pf-frame:${frameCss(pr.f)}">${inner}</span>`;
+  }
+  function fmtJoined(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d)) return '';
+    return `Gabung ${MONTHS_ID[d.getMonth()]} ${d.getFullYear()}`;
+  }
+  function fmtAgo(ts) {
+    const s = Math.max(1, Math.floor((Date.now() - (ts || 0)) / 1000));
+    if (s < 3600) return `${Math.max(1, Math.floor(s / 60))} menit lalu`;
+    if (s < 86400) return `${Math.floor(s / 3600)} jam lalu`;
+    if (s < 86400 * 30) return `${Math.floor(s / 86400)} hari lalu`;
+    return `${Math.floor(s / (86400 * 30))} bulan lalu`;
+  }
+  function pfStats() {
+    const bookmarks = parse('kz_bookmarks', []);
+    const history = parse('kz_history', []);
+    const stats = (typeof getReadStats === 'function') ? getReadStats() : {};
+    const streak = (typeof calcStreak === 'function') ? calcStreak(stats) : 0;
+    const chRead = parseInt(rawGet('kz_ch_read') || '0') || 0;
+    return { bookmarks, history, streak, chRead };
+  }
+  const RANKS = [
+    { r: 'E-Rank', min: 0 }, { r: 'D-Rank', min: 200 }, { r: 'C-Rank', min: 600 },
+    { r: 'B-Rank', min: 1500 }, { r: 'A-Rank', min: 3000 }, { r: 'S-Rank', min: 6000 },
+    { r: 'National Level', min: 12000 },
+  ];
+  function auraInfo(st) {
+    const pts = st.chRead * 10 + st.bookmarks.length * 5 + st.history.length * 2 + st.streak * 20;
+    let idx = 0;
+    for (let i = 0; i < RANKS.length; i++) if (pts >= RANKS[i].min) idx = i;
+    const cur = RANKS[idx];
+    const next = RANKS[idx + 1] || null;
+    const pct = next ? Math.min(100, Math.round((pts - cur.min) / (next.min - cur.min) * 100)) : 100;
+    return { pts, rank: cur.r, next, pct, left: next ? next.min - pts : 0 };
+  }
+  const BADGES = [
+    { id: 'awakened', name: 'Awakened', desc: 'Baca chapter pertamamu', icon: '<path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/>', test: st => st.chRead >= 1 },
+    { id: 'aktif', name: 'Pembaca Aktif', desc: 'Streak baca 3 hari', icon: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>', test: st => st.streak >= 3 },
+    { id: 'kolektor', name: 'Kolektor', desc: 'Simpan 10 komik di Library', icon: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>', test: st => st.bookmarks.length >= 10 },
+    { id: 'penjelajah', name: 'Penjelajah', desc: 'Baca 10 judul berbeda', icon: '<circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36z"/>', test: st => st.history.length >= 10 },
+    { id: 'pemburu', name: 'Pemburu Chapter', desc: 'Baca 100 chapter', icon: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>', test: st => st.chRead >= 100 },
+    { id: 'legenda', name: 'Hunter Legendaris', desc: 'Baca 500 chapter', icon: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>', test: st => st.chRead >= 500 },
+  ];
+
+  let pfTab = 'bookmark';
+  function pfRow(img, title, sub, slug) {
+    return `<button class="pf-row" data-pf-slug="${esc(slug || '')}">
+      <span class="pf-row-img">${img ? `<img src="${esc(img)}" loading="lazy" alt="">` : ''}</span>
+      <span class="pf-row-main"><span class="pf-row-title">${esc(title || '')}</span><span class="pf-row-sub">${esc(sub || '')}</span></span>
+      ${ico(P_CHEV)}
+    </button>`;
+  }
+  function pfListHtml(st) {
+    if (pfTab === 'bookmark') {
+      if (!st.bookmarks.length) return '<div class="pf-empty">Belum ada komik tersimpan. Simpan komik favoritmu dari halaman detailnya.</div>';
+      return st.bookmarks.map(b => {
+        const h = st.history.find(x => x.mangaSlug === b.slug);
+        const sub = h ? `Terakhir: ${h.chapterTitle || 'chapter'} • ${fmtAgo(h.time)}` : (b.totalCh ? `${b.totalCh} chapter • belum dibaca` : 'Belum dibaca');
+        return pfRow(b.img, b.title, sub, b.slug);
+      }).join('');
+    }
+    if (!st.history.length) return '<div class="pf-empty">Belum ada riwayat baca. Mulai baca komik pertamamu yuk.</div>';
+    return st.history.map(h => pfRow(h.img, h.title, `${h.chapterTitle || ''} • ${fmtAgo(h.time)}`, h.mangaSlug)).join('');
+  }
+
+  function renderProfile() {
+    const root = document.getElementById('pf-root');
+    if (!root) return;
+    const st = pfStats();
+    if (!auth || !auth.user) {
+      root.innerHTML = `<div class="pf-guest-card">
+        <div class="pf-guest-ava">${ico(P_USER)}</div>
+        <div class="pf-guest-title">Halo, Pembaca!</div>
+        <p class="pf-guest-sub">Masuk dengan Google buat punya profil sendiri — Library, riwayat baca, Aura & lencanamu tersimpan di akun dan ikut ke semua perangkat.</p>
+        <span id="kz-google-btn-pf"></span>
+        <button class="pf-btn ghost" id="pf-guest-settings">${ico(P_GEAR)} Pengaturan</button>
+      </div>
+      <div class="pf-stats">
+        <div class="pf-stat"><div class="pf-stat-num">${st.history.length}</div><div class="pf-stat-lbl">Riwayat</div></div>
+        <div class="pf-stat"><div class="pf-stat-num">${st.bookmarks.length}</div><div class="pf-stat-lbl">Bookmark</div></div>
+        <div class="pf-stat"><div class="pf-stat-num">${st.chRead}</div><div class="pf-stat-lbl">Chapter</div></div>
+        <div class="pf-stat"><div class="pf-stat-num">${st.streak}</div><div class="pf-stat-lbl">Streak</div></div>
+      </div>`;
+      initGoogleButton(document.getElementById('kz-google-btn-pf'));
+      const gs = document.getElementById('pf-guest-settings');
+      if (gs) gs.onclick = () => navigate('settings');
+      return;
+    }
+    const u = auth.user;
+    const aura = auraInfo(st);
+    root.innerHTML = `
+    <div class="pf-head">
+      <div class="pf-ava-wrap">${avatarHtml(96)}<button class="pf-ava-edit" id="pf-ava-edit" aria-label="Ubah avatar">${ico(P_PEN)}</button></div>
+      <div class="pf-id">
+        <div class="pf-name">${esc(u.name || 'Pembaca')}</div>
+        <div class="pf-mail">${esc(u.email || '')}</div>
+        <div class="pf-joined">${esc(fmtJoined(u.createdAt))}</div>
+      </div>
+    </div>
+    <div class="pf-actions">
+      <button class="pf-btn" id="pf-btn-avatar">${ico(P_USER)} Ubah avatar</button>
+      <button class="pf-btn" id="pf-btn-settings">${ico(P_GEAR)} Pengaturan</button>
+    </div>
+    <div class="pf-stats">
+      <div class="pf-stat"><div class="pf-stat-num gold">${st.history.length}</div><div class="pf-stat-lbl">Riwayat</div></div>
+      <div class="pf-stat"><div class="pf-stat-num gold">${st.bookmarks.length}</div><div class="pf-stat-lbl">Bookmark</div></div>
+      <div class="pf-stat"><div class="pf-stat-num gold">${st.chRead}</div><div class="pf-stat-lbl">Chapter</div></div>
+      <div class="pf-stat"><div class="pf-stat-num gold">${st.streak}</div><div class="pf-stat-lbl">Streak</div></div>
+    </div>
+    <div class="pf-aura">
+      <div class="pf-aura-top">
+        <span class="pf-aura-ic">${ico(P_SPARK)}</span>
+        <span class="pf-aura-pts"><strong>${aura.pts}</strong> Aura</span>
+        <span class="pf-aura-rank">${esc(aura.rank)}</span>
+      </div>
+      <div class="pf-aura-bar"><div class="pf-aura-fill" style="width:${aura.pct}%"></div></div>
+      <div class="pf-aura-sub">${aura.next ? `${aura.left} aura lagi buat naik ke ${esc(aura.next.r)}` : 'Kamu sudah di peringkat tertinggi. Luar biasa!'}</div>
+    </div>
+    <div class="pf-sec-title">LENCANA</div>
+    <div class="pf-badges">
+      ${BADGES.map(b => { const got = b.test(st); return `<div class="pf-badge ${got ? 'got' : 'lock'}" title="${esc(b.desc)}"><span class="pf-badge-ic">${ico(b.icon)}</span><span>${esc(b.name)}</span></div>`; }).join('')}
+    </div>
+    <div class="pf-tabs">
+      <button class="pf-tab ${pfTab === 'bookmark' ? 'active' : ''}" data-pftab="bookmark">Bookmark</button>
+      <button class="pf-tab ${pfTab === 'riwayat' ? 'active' : ''}" data-pftab="riwayat">Riwayat</button>
+    </div>
+    <div class="pf-list" id="pf-list">${pfListHtml(st)}</div>`;
+    const openAv = () => openAvatarModal();
+    document.getElementById('pf-ava-edit')?.addEventListener('click', openAv);
+    document.getElementById('pf-btn-avatar')?.addEventListener('click', openAv);
+    document.getElementById('pf-btn-settings')?.addEventListener('click', () => navigate('settings'));
+    root.querySelectorAll('[data-pftab]').forEach(b => b.addEventListener('click', () => { pfTab = b.dataset.pftab; renderProfile(); }));
+    root.querySelectorAll('[data-pf-slug]').forEach(r => r.addEventListener('click', () => { const s = r.dataset.pfSlug; if (s && typeof openDetail === 'function') openDetail(s); }));
+  }
+
+  /* ─── Modal ubah avatar ─── */
+  let avDraft = null;
+  let avTab = 'foto';
+  function openAvatarModal() {
+    avDraft = getAvatarPref();
+    avTab = 'foto';
+    let ov = document.getElementById('pf-av-modal');
+    if (ov) ov.remove();
+    ov = document.createElement('div');
+    ov.className = 'pf-modal-ov';
+    ov.id = 'pf-av-modal';
+    document.body.appendChild(ov);
+    document.body.style.overflow = 'hidden';
+    drawAvatarModal();
+  }
+  function closeAvatarModal() {
+    document.getElementById('pf-av-modal')?.remove();
+    document.body.style.overflow = '';
+  }
+  function drawAvatarModal() {
+    const ov = document.getElementById('pf-av-modal');
+    if (!ov || !avDraft) return;
+    const u = (auth && auth.user) || {};
+    const foto = avTab === 'foto' ? `
+      <div class="pf-av-grid">
+        ${u.picture ? `<button class="pf-av-opt ${avDraft.t === 'google' ? 'sel' : ''}" data-av="google"><span class="pf-av-thumb"><img src="${esc(u.picture)}" alt="" referrerpolicy="no-referrer"></span><span>Foto Google</span></button>` : ''}
+        ${PRESET_HUES.map(h => `<button class="pf-av-opt ${avDraft.t === 'preset' && avDraft.hue === h ? 'sel' : ''}" data-av="preset" data-hue="${h}"><span class="pf-av-thumb letter" style="background:linear-gradient(135deg,hsl(${h} 85% 62%),hsl(${(h + 40) % 360} 80% 42%))">${esc(String(u.name || 'K').charAt(0).toUpperCase())}</span><span>Preset ${h}</span></button>`).join('')}
+      </div>` : `
+      <div class="pf-av-grid">
+        ${FRAMES.map(fr => `<button class="pf-av-opt ${avDraft.f === fr.id ? 'sel' : ''}" data-frame="${fr.id}"><span class="pf-ava f-${fr.id}" style="width:56px;height:56px;--pf-frame:${fr.css}"><span class="pf-ava-letter" style="background:linear-gradient(135deg,#3a3f4a,#23262e)">K</span></span><span>${esc(fr.name)}</span></button>`).join('')}
+      </div>`;
+    ov.innerHTML = `<div class="pf-modal">
+      <div class="pf-modal-head"><div><div class="pf-modal-title">Ubah avatar</div><div class="pf-modal-sub">Pilih foto dan bingkai. Pratinjaunya langsung kelihatan.</div></div><button class="pf-modal-x" id="pf-av-x" aria-label="Tutup">✕</button></div>
+      <div class="pf-modal-prev">${avatarHtml(84, avDraft)}<div class="pf-modal-prev-name">${esc(u.name || 'Pembaca')}</div></div>
+      <div class="pf-av-tabs">
+        <button class="pf-av-tab ${avTab === 'foto' ? 'active' : ''}" data-avtab="foto">Foto profil</button>
+        <button class="pf-av-tab ${avTab === 'bingkai' ? 'active' : ''}" data-avtab="bingkai">Bingkai</button>
+      </div>
+      ${foto}
+      <div class="pf-modal-foot">
+        <button class="pf-btn ghost" id="pf-av-cancel">Batal</button>
+        <button class="pf-btn gold" id="pf-av-save">Pakai</button>
+      </div>
+    </div>`;
+    ov.onclick = (e) => { if (e.target === ov) closeAvatarModal(); };
+    document.getElementById('pf-av-x').onclick = closeAvatarModal;
+    document.getElementById('pf-av-cancel').onclick = closeAvatarModal;
+    document.getElementById('pf-av-save').onclick = () => {
+      try { localStorage.setItem('kz_avatar', JSON.stringify(avDraft)); } catch { }
+      closeAvatarModal();
+      renderAccount();
+      showToast('Avatar diperbarui', 1800);
+    };
+    ov.querySelectorAll('[data-avtab]').forEach(b => b.onclick = () => { avTab = b.dataset.avtab; drawAvatarModal(); });
+    ov.querySelectorAll('[data-av]').forEach(b => b.onclick = () => {
+      avDraft.t = b.dataset.av;
+      if (b.dataset.hue) avDraft.hue = parseInt(b.dataset.hue);
+      drawAvatarModal();
+    });
+    ov.querySelectorAll('[data-frame]').forEach(b => b.onclick = () => { avDraft.f = b.dataset.frame; drawAvatarModal(); });
+  }
+
+  /* ─── Pengaturan ─── */
+  function stRow(id, title, sub, bodyHtml, open) {
+    return `<div class="st-sec ${open ? 'open' : ''}" data-stsec="${id}">
+      <button class="st-head"><span class="st-head-main"><span class="st-title">${esc(title)}</span><span class="st-sub">${esc(sub)}</span></span>${ico(P_CHEV)}</button>
+      <div class="st-body">${bodyHtml}</div>
+    </div>`;
+  }
+  function stSwitch(id, label, desc, on) {
+    return `<div class="st-item"><div class="st-item-main"><div class="st-item-title">${esc(label)}</div><div class="st-item-sub">${esc(desc)}</div></div><button class="st-switch ${on ? 'on' : ''}" id="${id}" role="switch" aria-checked="${on}"><span></span></button></div>`;
+  }
+  function renderSettings() {
+    const root = document.getElementById('st-root');
+    if (!root) return;
+    const u = (auth && auth.user) || null;
+    const mute = parse('kz_notif_mute', []);
+    const bms = parse('kz_bookmarks', []);
+    const hist = parse('kz_history', []);
+    const titleOf = (slug) => { const b = bms.find(x => x.slug === slug); if (b) return b.title; const h = hist.find(x => x.mangaSlug === slug); return h ? h.title : slug; };
+    const akunBody = u ? `
+      <div class="st-kv"><span>Nama</span><strong>${esc(u.name || '-')}</strong></div>
+      <div class="st-kv"><span>Email</span><strong>${esc(u.email || '-')}</strong></div>
+      <div class="st-kv"><span>Bergabung</span><strong>${esc(fmtJoined(u.createdAt) || '-')}</strong></div>
+      <button class="pf-btn danger" id="st-logout">Keluar dari akun</button>`
+      : `<p class="st-note">Kamu belum masuk. Masuk dengan Google biar data bacamu tersinkron ke akun.</p><button class="pf-btn gold" id="st-goto-profile">Masuk sekarang</button>`;
+    const bacaBody = `
+      ${stSwitch('st-autonext', 'Lanjut chapter otomatis', 'Otomatis pindah ke chapter berikutnya saat halaman habis digulir. Berlaku saat membuka chapter.', rawGet('kz_autonext') === '1')}
+      ${stSwitch('st-saver', 'Mode hemat data', 'Gambar chapter dimuat kualitas lebih ringan. Berlaku saat membuka chapter.', rawGet('kz_saver') === '1')}
+      <div class="st-item col"><div class="st-item-main"><div class="st-item-title">Kecerahan reader</div><div class="st-item-sub">Kecerahan awal saat membaca chapter: <strong id="st-bright-val">${parseInt(rawGet('kz_brightness') || '100')}%</strong></div></div>
+      <input type="range" id="st-bright" min="50" max="100" step="5" value="${parseInt(rawGet('kz_brightness') || '100')}"></div>`;
+    const notifBody = mute.length ? mute.map(s => `<div class="st-item"><div class="st-item-main"><div class="st-item-title">${esc(titleOf(s))}</div><div class="st-item-sub">Notifikasi chapter baru dimatikan untuk seri ini</div></div><button class="pf-btn ghost sm" data-unmute="${esc(s)}">Aktifkan</button></div>`).join('')
+      : '<p class="st-note">Semua seri favoritmu notifikasinya aktif. Update chapter baru muncul di lonceng notifikasi di atas.</p>';
+    root.innerHTML =
+      stRow('akun', 'Akun', 'Nama, email, dan foto profil', akunBody, true) +
+      stRow('baca', 'Baca', 'Lanjut otomatis, hemat data, dan kecerahan', bacaBody, false) +
+      stRow('notif', 'Notifikasi', 'Chapter baru dari komik favorit', notifBody, false) +
+      stRow('privasi', 'Privasi', 'Kebijakan privasi KomikZone', '<button class="pf-btn ghost" id="st-privacy">Buka Kebijakan Privasi</button>', false) +
+      stRow('tentang', 'Tentang', 'Versi aplikasi dan pembuat', '<p class="st-note">KomikZone — baca manga, manhwa & manhua online gratis.<br>Dibuat oleh: Didi Purnomo, Mahasiswa Informatika, UIN K.H. Abdurrahman Wahid Pekalongan.</p>', false);
+    root.querySelectorAll('.st-head').forEach(h => h.addEventListener('click', () => h.parentElement.classList.toggle('open')));
+    const lo = document.getElementById('st-logout');
+    if (lo) lo.onclick = () => { doLogout(false); navigate('profile'); };
+    const gp = document.getElementById('st-goto-profile');
+    if (gp) gp.onclick = () => navigate('profile');
+    const pv = document.getElementById('st-privacy');
+    if (pv) pv.onclick = () => { if (typeof showPage === 'function') showPage('privacy'); };
+    const bindSwitch = (id, key) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.onclick = () => {
+        const on = !el.classList.contains('on');
+        el.classList.toggle('on', on);
+        el.setAttribute('aria-checked', String(on));
+        try { localStorage.setItem(key, on ? '1' : '0'); } catch { }
+      };
+    };
+    bindSwitch('st-autonext', 'kz_autonext');
+    bindSwitch('st-saver', 'kz_saver');
+    const br = document.getElementById('st-bright');
+    if (br) br.oninput = () => {
+      const v = document.getElementById('st-bright-val');
+      if (v) v.textContent = br.value + '%';
+      try { localStorage.setItem('kz_brightness', String(br.value)); } catch { }
+    };
+    root.querySelectorAll('[data-unmute]').forEach(b => b.addEventListener('click', () => {
+      const slug = b.dataset.unmute;
+      const next = parse('kz_notif_mute', []).filter(x => x !== slug);
+      try { localStorage.setItem('kz_notif_mute', JSON.stringify(next)); } catch { }
+      renderSettings();
+      showToast('Notifikasi seri diaktifkan lagi', 1800);
+    }));
+  }
+  window.__kzRenderProfile = () => { renderProfile(); renderSettings(); };
 
   function init() {
     renderAccount();

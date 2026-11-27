@@ -1091,8 +1091,10 @@ async function kzEnsureTable(sql) {
   await sql`CREATE TABLE IF NOT EXISTS kz_users (
     sub TEXT PRIMARY KEY,
     email TEXT, name TEXT, picture TEXT,
-    data JSONB, updated_at TIMESTAMPTZ DEFAULT now()
+    data JSONB, updated_at TIMESTAMPTZ DEFAULT now(),
+    created_at TIMESTAMPTZ DEFAULT now()
   )`;
+  await sql`ALTER TABLE kz_users ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT now()`;
   _kzTableReady = true;
 }
 function kzSign(payload) {
@@ -1140,10 +1142,11 @@ app.post('/api/auth/google', authJson, async (req, res) => {
     if (info.aud !== GOOGLE_CLIENT_ID) return res.status(401).json({ error: 'aud tidak cocok' });
     if (info.email_verified !== 'true' && info.email_verified !== true) return res.status(401).json({ error: 'email belum terverifikasi' });
     await kzEnsureTable(sql);
-    await sql`INSERT INTO kz_users (sub, email, name, picture)
+    const rows = await sql`INSERT INTO kz_users (sub, email, name, picture)
       VALUES (${info.sub}, ${info.email || ''}, ${info.name || ''}, ${info.picture || ''})
-      ON CONFLICT (sub) DO UPDATE SET email = EXCLUDED.email, name = EXCLUDED.name, picture = EXCLUDED.picture`;
-    const user = { sub: info.sub, email: info.email || '', name: info.name || '', picture: info.picture || '' };
+      ON CONFLICT (sub) DO UPDATE SET email = EXCLUDED.email, name = EXCLUDED.name, picture = EXCLUDED.picture
+      RETURNING created_at`;
+    const user = { sub: info.sub, email: info.email || '', name: info.name || '', picture: info.picture || '', createdAt: rows.length ? rows[0].created_at : null };
     const token = kzSign({ ...user, exp: Date.now() + 30 * 24 * 3600 * 1000 });
     res.json({ token, user });
   } catch (e) {
@@ -1156,9 +1159,12 @@ app.get('/api/sync', kzAuth, async (req, res) => {
     const sql = kzDb();
     if (!sql) return res.status(503).json({ error: 'db belum aktif' });
     await kzEnsureTable(sql);
-    const rows = await sql`SELECT data, updated_at FROM kz_users WHERE sub = ${req.kzUser.sub}`;
+    const rows = await sql`SELECT data, updated_at, name, email, picture, created_at FROM kz_users WHERE sub = ${req.kzUser.sub}`;
     if (!rows.length) return res.status(404).json({ error: 'user tidak ditemukan' });
-    res.json({ data: rows[0].data || null, updatedAt: rows[0].updated_at });
+    res.json({
+      data: rows[0].data || null, updatedAt: rows[0].updated_at,
+      profile: { name: rows[0].name || '', email: rows[0].email || '', picture: rows[0].picture || '', createdAt: rows[0].created_at || null },
+    });
   } catch (e) {
     res.status(500).json({ error: 'sync error' });
   }
@@ -1182,7 +1188,7 @@ app.put('/api/sync', authJson, kzAuth, async (req, res) => {
 });
 
 /* ── Normal SPA fallback for other routes ── */
-app.get(/^\/(explore|top|all-series|genre|bookmark|jadwal|p)(\/[^.]*)?$/, (req, res) => {
+app.get(/^\/(explore|top|all-series|genre|bookmark|jadwal|profil|pengaturan|p)(\/[^.]*)?$/, (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 

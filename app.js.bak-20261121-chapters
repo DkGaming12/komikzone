@@ -1,0 +1,2728 @@
+/* =====================================================
+   KomikZone – app.js
+   Data source: Shinigami (api.shngm.io) via proxy
+   ===================================================== */
+
+const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+const PROXY = isLocal ? 'http://localhost:3001' : '';
+
+/* ── fetch with cache, timeout & clear errors ── */
+const _apiCache = new Map();
+const _inflight = new Map();
+
+async function api(url, timeoutMs = 25000) {
+  if (_apiCache.has(url)) return _apiCache.get(url);
+  if (_inflight.has(url)) return _inflight.get(url);
+
+  const p = (async () => {
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const d = await r.json();
+      _apiCache.set(url, d);
+      return d;
+    } catch (e) {
+      console.warn('API err:', url, e.message);
+      return null;
+    } finally {
+      _inflight.delete(url);
+    }
+  })();
+
+  _inflight.set(url, p);
+  return p;
+}
+
+/* ── DOM helpers ── */
+const $ = id => document.getElementById(id);
+const $$ = s => [...document.querySelectorAll(s)];
+
+function esc(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+let _toastTimer = null;
+
+function showToast(msg, dur = 2800) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(hideToast, dur);
+}
+
+function hideToast() {
+  clearTimeout(_toastTimer);
+  $('toast')?.classList.remove('on');
+}
+
+/** Retry button box for failed loads — fn must be callable from onclick string */
+function retryBox(msg = 'Gagal memuat data.') {
+  return `<div class="empty-box" style="padding:3rem">
+    <div class="ei">${ic('wifioff')}</div>
+    <div class="et">${esc(msg)}</div>
+    <div class="es">Periksa koneksi internet lalu coba lagi</div>
+    <button class="btn-primary" style="margin-top:1rem" onclick="location.reload()">${ic('refresh')} Muat Ulang</button>
+  </div>`;
+}
+
+/* ── State ── */
+let curPg = 'home';
+let prevPg = 'home';
+
+let expSort = 'update', expType = '', expStatus = '';
+let topType = '';
+let allType = '';
+
+let slideIdx = 0, slideN = 0, slideTimer = null;
+let slidePos = 0;
+
+/* ── URL routing (SEO: tiap halaman punya URL sendiri) ── */
+const PAGE_PATHS = {
+  home: { path: '/', title: '' },
+  explore: { path: '/explore', title: 'Explore Komik' },
+  top: { path: '/top', title: 'Top Komik' },
+  allseries: { path: '/all-series', title: 'All Series' },
+  genre: { path: '/genre', title: 'Genre Komik' },
+  library: { path: '/bookmark', title: 'Library Favorit' },
+  schedule: { path: '/jadwal', title: 'Jadwal Update Komik' }
+};
+const DEFAULT_TITLE = document.title;
+let _navPushed = false;
+
+/** Update address bar + document.title + meta tags (SEO).
+ *  Pindah "grup" halaman (mis. /manga → /chapter) = pushState;
+ *  pindah item dalam grup yang sama (chapter 1 → chapter 2) = replaceState
+ *  supaya history tidak penuh entri chapter. */
+function setUrl(path, title, description, image) {
+  try {
+    const base = p => p.replace(/\/[^/]*$/, '');
+    if (location.pathname !== path) {
+      if (base(location.pathname) === base(path)) history.replaceState({}, '', path);
+      else { history.pushState({}, '', path); _navPushed = true; }
+    }
+  } catch { }
+  
+  const fullTitle = title ? `${title} – KomikZone` : DEFAULT_TITLE;
+  document.title = fullTitle;
+  
+  // Update Meta Tags untuk SEO dan Open Graph
+  const setMeta = (name, content) => {
+    if (!content) return;
+    let el = document.querySelector(`meta[name="${name}"]`) || document.querySelector(`meta[property="${name}"]`);
+    if (el) el.setAttribute('content', content);
+  };
+  
+  const defaultDesc = "Baca manga, manhwa, manhua terlengkap. Update chapter terbaru setiap hari gratis!";
+  const defaultImg = "https://www.komikzone.web.id/og-image.png";
+  
+  setMeta('description', description || defaultDesc);
+  setMeta('og:title', fullTitle);
+  setMeta('og:description', description || defaultDesc);
+  setMeta('og:url', window.location.href);
+  setMeta('og:image', image || defaultImg);
+  setMeta('twitter:title', fullTitle);
+  setMeta('twitter:description', description || defaultDesc);
+  setMeta('twitter:image', image || defaultImg);
+}
+
+/** Tombol "← Kembali": pakai history bila kita yang push, agar URL ikut mundur */
+function goBack() {
+  if (_navPushed) history.back();
+  else navigate(prevPg || 'home');
+}
+
+/** Restore halaman dari URL (popstate / direct load / back dari Google) */
+function routeFromPath() {
+  const p = decodeURIComponent(location.pathname).replace(/\/+$/, '') || '/';
+  const q = new URLSearchParams(location.search).get('q');
+  if (q) {
+    const inp = $('q');
+    if (inp) { inp.value = q; inp.dispatchEvent(new Event('input')); }
+    return;
+  }
+  if (p === '/' || p === '/index.html') { navigate('home'); return; }
+  if (p === '/explore') return navigate('explore');
+  if (p === '/top') return navigate('top');
+  if (p === '/all-series') return navigate('allseries');
+  if (p === '/genre') return navigate('genre');
+  if (p === '/bookmark') return navigate('library');
+  if (p === '/jadwal') return navigate('schedule');
+  let m;
+  if ((m = p.match(/^\/genre\/([^/]+)$/))) return loadGenre(m[1], m[1].replace(/-/g, ' '), 1);
+  if ((m = p.match(/^\/manga\/([^/]+)$/))) return openDetail(m[1]);
+  if ((m = p.match(/^\/chapter\/([^/]+)$/))) return openReader(m[1]);
+  if ((m = p.match(/^\/p\/([a-z]+)$/))) return showPage(m[1]);
+  navigate('home');
+}
+window.addEventListener('popstate', routeFromPath);
+
+/* ── Vector icons (Lucide-style, stroke=currentColor) ── */
+const ICONS = {
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  home: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+  grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>',
+  library: '<path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/>',
+  bookmark: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+  phone: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 18h.01"/>',
+  scroll: '<path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/>',
+  sparkles: '<path d="M9.94 15.5a2 2 0 0 0-1.44-1.44L2.37 12.5a.5.5 0 0 1 0-.98l6.13-1.56A2 2 0 0 0 9.94 8.5l1.56-6.13a.5.5 0 0 1 .98 0l1.56 6.13a2 2 0 0 0 1.44 1.44l6.13 1.56a.5.5 0 0 1 0 .98l-6.13 1.56a2 2 0 0 0-1.44 1.44l-1.56 6.13a.5.5 0 0 1-.98 0z"/>',
+  refresh: '<path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/>',
+  check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  xsm: '<path d="M18 6 6 18M6 6l12 12"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/>',
+  download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+  upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+  list: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/>',
+  settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
+  wifi: '<path d="M5 13a10 10 0 0 1 14 0"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M12 20h.01"/>',
+  wifioff: '<path d="m2 2 20 20"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 4.17-2.65"/><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"/><path d="M5 13a10 10 0 0 1 5.24-2.76"/><path d="M12 20h.01"/>',
+  skip: '<path d="m6 4 14 8-14 8z" fill="currentColor" stroke="none"/><path d="M20 5v14"/>',
+  play: '<path d="m6 4 14 8-14 8z" fill="currentColor" stroke="none"/>',
+  coffee: '<path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v2M10 2v2M14 2v2"/>',
+  book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+  frown: '<circle cx="12" cy="12" r="10"/><path d="M16 16s-1.5-2-4-2-4 2-4 2"/><path d="M9 9h.01M15 9h.01"/>',
+  smile: '<circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01M15 9h.01"/>',
+  package: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><path d="m3.3 7 8.7 5 8.7-5"/>',
+  plus: '<path d="M5 12h14M12 5v14"/>',
+  loader: '<path d="M21 12a9 9 0 1 1-6.22-8.56"/>',
+  star: '<path d="M12 2.6l2.9 5.87 6.48.94-4.69 4.57 1.11 6.45L12 17.37l-5.8 3.05 1.11-6.45L2.62 9.4l6.48-.94z" fill="currentColor" stroke="none"/>',
+  swords: '<polyline points="14.5 17.5 3 6 3 3 6 3 17.5 14.5"/><line x1="13" x2="19" y1="19" y2="13"/><line x1="16" x2="20" y1="16" y2="20"/><line x1="19" x2="21" y1="21" y2="19"/><polyline points="9.5 17.5 21 6 21 3 18 3 6.5 14.5"/><line x1="11" x2="5" y1="19" y2="13"/><line x1="8" x2="4" y1="16" y2="20"/><line x1="5" x2="3" y1="21" y2="19"/>',
+  map: '<path d="M9 3 3 5v16l6-2 6 2 6-2V3l-6 2-6-2z"/><path d="M9 3v16M15 5v16"/>',
+  clapper: '<path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
+  wand: '<path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72Z"/><path d="m14 7 3 3"/><path d="M5 6v4M19 14v4M10 2v2M7 8H3M21 16h-4M11 3H9"/>',
+  ghost: '<path d="M9 10h.01M15 10h.01"/><path d="M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z"/>',
+  heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.29 1.51 4.04 3 5.5l7 7Z"/>',
+  rocket: '<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>',
+  leaf: '<path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/>',
+  sprout: '<path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/>',
+  target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  eye: '<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>',
+  zap: '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',
+  arrowleft: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+};
+function ic(name, cls) {
+  if (name && name.startsWith('flag:')) return '<span class="flag-txt ' + (cls || '') + '">' + name.slice(5) + '</span>';
+  return '<svg class="ic ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || '') + '</svg>';
+}
+
+/* ── Genre list (fallback if API empty) ── */
+const GENRES_DEFAULT = [
+  { name: 'Action', slug: 'action', icon: 'swords' },
+  { name: 'Adventure', slug: 'adventure', icon: 'map' },
+  { name: 'Comedy', slug: 'comedy', icon: 'smile' },
+  { name: 'Drama', slug: 'drama', icon: 'clapper' },
+  { name: 'Fantasy', slug: 'fantasy', icon: 'wand' },
+  { name: 'Horror', slug: 'horror', icon: 'ghost' },
+  { name: 'Mystery', slug: 'mystery', icon: 'search' },
+  { name: 'Romance', slug: 'romance', icon: 'heart' },
+  { name: 'Sci-Fi', slug: 'sci-fi', icon: 'rocket' },
+  { name: 'Slice of Life', slug: 'slice-of-life', icon: 'leaf' },
+  { name: 'Shounen', slug: 'shounen', icon: 'flame' },
+  { name: 'Seinen', slug: 'seinen', icon: 'swords' },
+  { name: 'Josei', slug: 'josei', icon: 'sprout' },
+  { name: 'Shoujo', slug: 'shoujo', icon: 'sprout' },
+  { name: 'Manhwa', slug: 'manhwa', icon: 'flag:KR' },
+  { name: 'Manhua', slug: 'manhua', icon: 'flag:CN' },
+  { name: 'Isekai', slug: 'isekai', icon: 'loader' },
+  { name: 'Martial Arts', slug: 'martial-arts', icon: 'target' },
+  { name: 'Supernatural', slug: 'supernatural', icon: 'eye' },
+  { name: 'Psychological', slug: 'psychological', icon: 'zap' },
+];
+
+/* ─────────────────────────────────────────────────────
+   CARD BUILDERS
+───────────────────────────────────────────────────── */
+function openReaderSafe(chSlug, title) {
+  openReader(chSlug, title);
+}
+
+function buildCard(m, opts = {}) {
+  const el = document.createElement('div');
+  el.className = 'komik-card';
+  el.onclick = () => openDetail(m.slug);
+
+  const rank = opts.rank
+    ? `<div class="kc-rank${opts.rank <= 3 ? ' top' : ''}">${opts.rank}</div>`
+    : '';
+  const typeLabel = m.type ? `<span class="kc-type tag t-${esc(m.type.toLowerCase())}">${esc(m.type)}</span>` : '';
+  const score = m.score ? `<div class="kc-score">★ ${esc(m.score)}</div>` : '';
+  const safeTitle = esc(m.title || '');
+
+  // Build chapter badges (max 2) below title
+  // "Chapter" dibungkus span agar bisa disingkat jadi "Ch." di layar kecil (CSS)
+  const splitChTitle = t => {
+    const s = String(t || '');
+    return /^Chapter\s+/i.test(s)
+      ? `<span class="kc-ch-word">Chapter</span> ${esc(s.replace(/^Chapter\s+/i, ''))}`
+      : esc(s || 'Chapter');
+  };
+  let chaptersHtml = '';
+  if (m.chapters && m.chapters.length > 0) {
+    chaptersHtml = `<div class="kc-chapters">` + m.chapters.slice(0, 2).map(c => `
+      <div class="kc-ch" data-ch="${esc(c.slug)}" data-title="${safeTitle}">
+        <span class="kc-ch-num">${splitChTitle(c.title)}</span>
+        <span class="kc-ch-time">${esc(c.date || '')}</span>
+      </div>`).join('') + `</div>`;
+  } else if (m.latestChapter) {
+    chaptersHtml = `<div class="kc-chapters">
+      <div class="kc-ch"><span class="kc-ch-num">${esc(m.latestChapter)}</span></div>
+    </div>`;
+  }
+
+  el.innerHTML = `
+    <div class="kc-thumb">
+      <img class="kc-img" src="${esc(m.img || '')}" alt="${safeTitle}" loading="lazy"
+        onload="this.parentElement.classList.add('loaded')"
+        onerror="this.onerror=null;this.parentElement.classList.add('noimg','loaded');this.remove()">
+      ${rank}${typeLabel}${score}
+      <div class="kc-ov"><div class="kc-play">${ic('play')}</div></div>
+    </div>
+    <div class="kc-body">
+      <div class="kc-title">${safeTitle || 'Tanpa Judul'}</div>
+      ${chaptersHtml}
+    </div>`;
+  return el;
+}
+
+function buildUpdateRow(m, i) {
+  const el = document.createElement('div');
+  el.className = 'update-row';
+
+  const typeLabel = m.type ? `<span class="up-type-badge t-${esc(m.type.toLowerCase())}">${esc(m.type)}</span>` : '';
+  const safeTitle = esc(m.title || '');
+  const chapters = (m.chapters || []).slice(0, 3).map(c => `
+    <div class="up-ch" data-ch="${esc(c.slug)}" data-title="${safeTitle}">
+      <span class="up-ch-num">${esc(c.title)}</span>
+      <span class="up-ch-time">${esc(c.date || '')}</span>
+    </div>`).join('');
+
+  el.innerHTML = `
+    <img class="up-thumb" src="${esc(m.img || '')}" alt="${safeTitle}" loading="lazy"
+      onerror="this.onerror=null;this.style.display='none'">
+    <div class="up-info">
+      ${typeLabel}
+      <div class="up-title">${safeTitle}</div>
+      <div class="up-chapters">${chapters}</div>
+    </div>`;
+  el.onclick = () => openDetail(m.slug);
+  return el;
+}
+
+/** Delegated click handler for chapter shortcuts inside cards */
+document.addEventListener('click', e => {
+  const ch = e.target.closest('.kc-ch, .up-ch');
+  if (!ch) return;
+  e.stopPropagation();
+  if (ch.dataset.ch) openReader(ch.dataset.ch, ch.dataset.title || '');
+});
+
+function renderCards(gridId, items, { emptyMsg = 'Tidak ada komik' } = {}) {
+  const g = $(gridId);
+  if (!g) return;
+  g.innerHTML = '';
+  if (!items || !items.length) {
+    g.innerHTML = `<div class="empty-box" style="padding:3rem;grid-column:1/-1">
+      <div class="ei">${ic('frown')}</div><div class="et">${esc(emptyMsg)}</div></div>`;
+    return;
+  }
+  items.forEach(m => g.appendChild(buildCard(m)));
+}
+
+const SKEL_CARD = `<div class="skel-card"><div class="skel-img"></div>
+  <div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>`;
+
+const SKEL_DETAIL = `<div class="d-skel" style="animation: shimmer 1.6s ease infinite; padding-top: 1rem; max-width: 960px; margin: 0 auto;">
+  <div style="display: flex; gap: 1.25rem; padding: 1.25rem;" class="d-skel-hero">
+    <div style="width: 150px; height: 215px; border-radius: var(--r); background: var(--bg3); flex-shrink: 0;" class="d-skel-cover"></div>
+    <div style="flex: 1; display: flex; flex-direction: column; justify-content: center;" class="d-skel-text">
+      <div class="skel-line" style="height:28px; width:80%; margin-bottom:16px"></div>
+      <div class="skel-line" style="width:40%; margin-bottom:10px"></div>
+      <div class="skel-line" style="width:60%"></div>
+      <div style="display: flex; gap: 10px; margin-top: 2rem;" class="d-skel-btns">
+        <div class="skel-line" style="height:42px; width:130px; border-radius:21px"></div>
+        <div class="skel-line" style="height:42px; width:150px; border-radius:21px"></div>
+      </div>
+    </div>
+  </div>
+  <div style="padding: 1.25rem;">
+    <div class="skel-line"></div>
+    <div class="skel-line"></div>
+    <div class="skel-line s"></div>
+    <div class="skel-line" style="margin-top:2rem; width:100%; height:200px; border-radius:var(--r)"></div>
+  </div>
+</div>`;
+
+const SKEL_READER = `<div style="padding:2rem 1rem; width:100%; max-width:750px; margin:0 auto; animation: shimmer 1.6s ease infinite;">
+  <div class="skel-line" style="height: 60vh; width: 100%; border-radius: var(--r2); margin-bottom:1rem;"></div>
+  <div class="skel-line" style="height: 60vh; width: 100%; border-radius: var(--r2);"></div>
+</div>`;
+
+function gridLoading(gridId, n = 8) {
+  const g = $(gridId);
+  if (g) g.innerHTML = SKEL_CARD.repeat(n);
+}
+
+/* Smart pagination: 1 … 4 5 [6] 7 8 … 20 */
+function paginate(pagerId, curPage, total, fnName) {
+  const p = $(pagerId);
+  if (!p) return;
+  if (total <= 1) { p.innerHTML = ''; return; }
+
+  const parts = [];
+  const push = (label, page, opts = {}) => parts.push(
+    `<button class="pg-btn${opts.cls ? ' ' + opts.cls : ''}" ${opts.dis ? 'disabled' : ''}
+      ${page ? `data-pg="${page}" data-fn="${fnName}"` : ''}>${label}</button>`);
+
+  push('‹', curPage - 1, { dis: curPage <= 1, cls: 'pg-arr' });
+
+  const win = 2;
+  let last = 0;
+  for (let i = 1; i <= total; i++) {
+    if (i === 1 || i === total || Math.abs(i - curPage) <= win) {
+      if (last && i - last > 1) parts.push('<span class="pg-dots">…</span>');
+      push(i, i, { cls: i === curPage ? 'on' : '' });
+      last = i;
+    }
+  }
+
+  push('›', curPage + 1, { dis: curPage >= total, cls: 'pg-arr' });
+
+  p.innerHTML = parts.join('');
+  p.classList.add('ready');
+
+  // Geser grid dari arah pindah halaman (diatur handler klik pagination)
+  if (window._pgDir) {
+    const grid = document.getElementById(pagerId.replace('-pager', '-grid'));
+    if (grid) {
+      grid.classList.remove('pg-slide-r', 'pg-slide-l');
+      void grid.offsetWidth; // restart animasi
+      grid.classList.add(window._pgDir === 'r' ? 'pg-slide-r' : 'pg-slide-l');
+    }
+    window._pgDir = null;
+  }
+}
+
+// Delegated pagination click
+document.addEventListener('click', e => {
+  const btn = e.target.closest('.pg-btn[data-pg]');
+  if (!btn) return;
+  const pg = parseInt(btn.dataset.pg);
+  const fn = window[btn.dataset.fn];
+  if (!(pg >= 1) || typeof fn !== 'function') return;
+  // Arah pindah halaman harus jelas: halaman baru selalu dimulai dari atas
+  // grid (sebelumnya viewport tetap di bawah, dekat pager, sehingga user
+  // mendarat di posisi acak) + grid bergeser dari arah yang benar
+  // (maju = dari kanan, mundur = dari kiri).
+  const pager = btn.closest('.pager');
+  const grid = pager && document.getElementById(pager.id.replace('-pager', '-grid'));
+  const curBtn = pager?.querySelector('.pg-btn.on');
+  const curPgNum = curBtn ? parseInt(curBtn.textContent) : NaN;
+  // Arah dipakai paginate() untuk menganimasikan grid SETELAH konten baru
+  // selesai dirender (kelas digeser di paginate, bukan di sini).
+  window._pgDir = (!isNaN(curPgNum) && pg !== curPgNum) ? (pg > curPgNum ? 'r' : 'l') : null;
+  fn(pg);
+  if (grid) {
+    const y = grid.getBoundingClientRect().top + window.scrollY - 76;
+    window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+  }
+});
+
+/* ─────────────────────────────────────────────────────
+   SLIDER
+───────────────────────────────────────────────────── */
+function initSlider(items) {
+  const sl = $('feat-slides');
+  const dot = $('feat-dots');
+  if (!sl || !items.length) return;
+
+  slideN = items.length;
+  const mkSlide = (m, i, pos) => `
+    <div class="feat-slide" data-i="${i}" data-pos="${pos}" data-slug="${esc(m.slug)}">
+      ${m.img ? `<img class="feat-cover" src="${esc(m.img)}" alt="${esc(m.title || '')}" loading="lazy" onerror="this.style.opacity=0">` : ''}
+      ${m.score ? `<span class="feat-rate">\u2605 ${esc(m.score)}</span>` : ''}
+      <div class="feat-cap"><span class="feat-cap-title">${esc(m.title || '')}</span></div>
+    </div>`;
+  let slidesHtml = '';
+  for (let repI = 0; repI < 3; repI++) items.forEach((m, i) => { slidesHtml += mkSlide(m, i, repI * slideN + i); });
+  sl.innerHTML = slidesHtml;
+
+  dot.innerHTML = items.map((_, i) =>
+    `<button class="fdot${i === 0 ? ' on' : ''}" data-slide="${i}" aria-label="Slide ${i + 1}"></button>`).join('');
+
+  clearInterval(slideTimer);
+  slidePos = slideN;
+  slideTimer = setInterval(() => goSlidePos(slidePos + 1), 5000);
+  goSlidePos(slideN, false);
+}
+
+function goSlidePos(p, animate = true) {
+  const sl = $('feat-slides');
+  if (!sl || !sl.children.length || !slideN) return;
+  slidePos = p;
+  slideIdx = ((p % slideN) + slideN) % slideN;
+  const card = sl.children[0];
+  const w = card.offsetWidth;
+  const gap = 18;
+  const view = sl.parentElement.clientWidth;
+  const x = view / 2 - (p * (w + gap) + w / 2);
+  if (!animate) sl.style.transition = 'none';
+  sl.style.transform = `translateX(${x}px)`;
+  if (!animate) { void sl.offsetWidth; sl.style.transition = ''; }
+  $$('.feat-slide').forEach(s2 => s2.classList.toggle('active', parseInt(s2.dataset.pos, 10) === p));
+  $$('.fdot').forEach((d, j) => d.classList.toggle('on', j === slideIdx));
+  if (p < slideN || p >= slideN * 2) {
+    const np = p < slideN ? p + slideN : p - slideN;
+    setTimeout(() => { if (slidePos === p) goSlidePos(np, false); }, animate ? 580 : 0);
+  }
+}
+
+function goSlide(i) { goSlidePos(slideN + i); }
+
+window.addEventListener('resize', () => { if (slideN) goSlidePos(slidePos, false); });
+
+$('feat-prev').addEventListener('click', () => goSlidePos(slidePos - 1));
+$('feat-next').addEventListener('click', () => goSlidePos(slidePos + 1));
+
+// Slider click delegation (slide / dot / Baca button)
+$('feat-slides').addEventListener('click', e => {
+  const slide = e.target.closest('.feat-slide');
+  if (!slide?.dataset.slug) return;
+  const pos = parseInt(slide.dataset.pos || '0', 10);
+  if (pos !== slidePos) { goSlidePos(pos); return; }
+  openDetail(slide.dataset.slug);
+});
+$('feat-dots').addEventListener('click', e => {
+  const d = e.target.closest('[data-slide]');
+  if (d) goSlide(parseInt(d.dataset.slide));
+});
+
+/* ─────────────────────────────────────────────────────
+   REKOMENDASI SLIDER — state
+───────────────────────────────────────────────────── */
+let _rekoAll = [];
+let _rekoOffset = 0;
+let _rekoPerPage = window.matchMedia('(max-width: 768px)').matches ? 2 : 4;
+
+function renderRekoSlider() {
+  const sl = $('reko-slider');
+  if (!sl) return;
+  const visible = _rekoAll.slice(_rekoOffset, _rekoOffset + _rekoPerPage);
+  sl.innerHTML = '';
+  if (!visible.length) {
+    sl.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:2rem;color:var(--txt3);font-size:.85rem">Tidak ada data</div>`;
+    return;
+  }
+  visible.forEach(m => sl.appendChild(buildCard(m)));
+}
+
+if ($('reko-prev')) $('reko-prev').addEventListener('click', () => {
+  if (_rekoOffset <= 0) return;
+  _rekoOffset = Math.max(0, _rekoOffset - _rekoPerPage);
+  renderRekoSlider();
+});
+
+if ($('reko-next')) $('reko-next').addEventListener('click', () => {
+  if (_rekoOffset + _rekoPerPage >= _rekoAll.length) return;
+  _rekoOffset += _rekoPerPage;
+  renderRekoSlider();
+});
+
+async function loadReko(type) {
+  const sl = $('reko-slider');
+  if (sl) sl.innerHTML = SKEL_CARD.repeat(4);
+  _rekoOffset = 0;
+
+  let d;
+  if (type === 'all') {
+    d = await api(`${PROXY}/api/home`);
+    _rekoAll = [...(d?.featured || []), ...(d?.popular || [])];
+  } else {
+    d = await api(`${PROXY}/api/list?type=${encodeURIComponent(type)}&order=popular&page=1`);
+    _rekoAll = d?.items || [];
+  }
+  const seen = new Set();
+  _rekoAll = _rekoAll.filter(m => { if (seen.has(m.slug)) return false; seen.add(m.slug); return true; });
+
+  if (!_rekoAll.length && sl) {
+    sl.innerHTML = `<div style="grid-column:1/-1">${retryBox('Rekomendasi gagal dimuat.')}</div>`;
+    return;
+  }
+  renderRekoSlider();
+}
+
+// Rekomendasi filter tabs
+$$('#reko-blk .filt').forEach(btn => btn.addEventListener('click', () => {
+  $$('#reko-blk .filt').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  loadReko(btn.dataset.reko);
+}));
+
+function updateRekoPerPage() {
+  _rekoPerPage = window.matchMedia('(max-width: 768px)').matches ? 2 : 4;
+}
+
+let _resizeT;
+window.addEventListener('resize', () => {
+  clearTimeout(_resizeT);
+  _resizeT = setTimeout(() => { updateRekoPerPage(); renderRekoSlider(); }, 150);
+});
+
+/* ─────────────────────────────────────────────────────
+   UPDATE TERBARU — card grid + pagination
+───────────────────────────────────────────────────── */
+async function loadUpdateTerbaru(pg = 1) {
+  gridLoading('update-grid');
+
+  let d;
+  if (pg === 1) {
+    // Parallel: home updates (rich, with chapter badges) + page count
+    const [homeData, listData] = await Promise.all([
+      api(`${PROXY}/api/home`),
+      api(`${PROXY}/api/list?page=1&order=update`)
+    ]);
+    d = homeData?.updates?.length ? homeData : listData;
+    const totalPages = homeData?.updates?.length ? (listData?.totalPages || 1) : (listData?.totalPages || 1);
+    renderCards('update-grid', d?.updates || d?.items);
+    paginate('update-pager', 1, totalPages, 'loadUpdateTerbaru');
+    return;
+  }
+  d = await api(`${PROXY}/api/list?page=${pg}&order=update`);
+  if (!d?.items?.length) { renderCards('update-grid', null); }
+  renderCards('update-grid', d?.items);
+  paginate('update-pager', pg, d?.totalPages || 1, 'loadUpdateTerbaru');
+}
+window.loadUpdateTerbaru = loadUpdateTerbaru;
+
+/* ─────────────────────────────────────────────────────
+   HOME
+───────────────────────────────────────────────────── */
+/* ─────────────────────────────────────────────────────
+   RANK STRIP (ala Shinigami) — Rekomendasi / Harian /
+   Mingguan / All Time, angka rank emas besar
+───────────────────────────────────────────────────── */
+async function loadRank(kind) {
+  const row = $('rank-row');
+  if (!row) return;
+  row.innerHTML = '<div class="rank-loading">Memuat peringkat\u2026</div>';
+  let items = [];
+  try {
+    if (kind === 'reko') {
+      const d = await api(`${PROXY}/api/home`);
+      const pop = d?.popular || [];
+      const chMap = new Map(pop.map(m => [m.slug, m.latestChapter]));
+      items = [...(d?.featured || []), ...pop].map(m =>
+        m.latestChapter ? m : { ...m, latestChapter: chMap.get(m.slug) || '' });
+    } else {
+      const d = await api(`${PROXY}/api/top?range=${kind}`);
+      items = d?.items || [];
+    }
+  } catch { items = []; }
+  const seen = new Set();
+  items = items.filter(m => { if (!m?.slug || seen.has(m.slug)) return false; seen.add(m.slug); return true; }).slice(0, 10);
+  if (!items.length) {
+    row.innerHTML = '<div class="rank-loading">Belum ada data peringkat.</div>';
+    return;
+  }
+  row.innerHTML = items.map((m, i) => `
+    <div class="rank-card" data-rslug="${esc(m.slug)}">
+      <span class="rank-num">${i + 1}</span>
+      ${m.img ? `<img src="${esc(m.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : ''}
+      <div class="rank-info">
+        <div class="rank-title">${esc(m.title || '')}</div>
+        <div class="rank-sub">${esc(m.latestChapter || '')}${m.latestChapter && m.type ? ' \u00b7 ' : ''}${esc(m.type || '')}</div>
+      </div>
+    </div>`).join('');
+}
+
+$$('.rtab').forEach(b => b.addEventListener('click', () => {
+  $$('.rtab').forEach(x => x.classList.toggle('active', x === b));
+  loadRank(b.dataset.rank);
+}));
+$('rank-row')?.addEventListener('click', e => {
+  const c = e.target.closest('[data-rslug]');
+  if (c) openDetail(c.dataset.rslug);
+});
+$('rank-prev')?.addEventListener('click', () => { const r = $('rank-row'); if (r) r.scrollBy({ left: -460, behavior: 'smooth' }); });
+$('rank-next')?.addEventListener('click', () => { const r = $('rank-row'); if (r) r.scrollBy({ left: 460, behavior: 'smooth' }); });
+
+async function loadHome() {
+  const d = await api(`${PROXY}/api/home`);
+  if (!d) {
+    const feat = $('featured');
+    if (feat) feat.innerHTML = retryBox('Gagal memuat data utama.');
+    showToast('Gagal memuat data. Coba refresh.');
+    return;
+  }
+
+  // Featured slider + genre strip
+  if (d.featured?.length) initSlider(d.featured);
+  renderGenreStrip();
+
+  // Rekomendasi
+  updateRekoPerPage();
+  _rekoAll = [...(d.featured || []), ...(d.popular || [])];
+  const seen = new Set();
+  _rekoAll = _rekoAll.filter(m => { if (seen.has(m.slug)) return false; seen.add(m.slug); return true; });
+  _rekoOffset = 0;
+  renderRekoSlider();
+  loadRank('reko');
+
+  // Update Terbaru + Terakhir Dibaca (parallel)
+  renderHistory();
+  loadUpdateTerbaru(1);
+
+  // Popular + Manhwa + Manhua (parallel, don't block each other)
+  const pg = $('pop-grid');
+  if (pg) {
+    if (d.popular?.length) {
+      pg.innerHTML = '';
+      d.popular.forEach((m, i) => pg.appendChild(buildCard(m, { rank: i + 1 })));
+    } else {
+      pg.innerHTML = `<div style="grid-column:1/-1">${retryBox('Komik populer gagal dimuat.')}</div>`;
+    }
+  }
+
+  const loadSection = async (gridId, type) => {
+    const g = $(gridId);
+    if (!g) return;
+    const r = await api(`${PROXY}/api/list?type=${type}&order=popular&page=1`);
+    if (r?.items?.length) {
+      g.innerHTML = '';
+      r.items.slice(0, 12).forEach(m => g.appendChild(buildCard(m)));
+    } else {
+      g.innerHTML = `<div style="grid-column:1/-1">${retryBox(`Komik ${type} gagal dimuat.`)}</div>`;
+    }
+  };
+  loadSection('manhwa-grid', 'Manhwa');
+  loadSection('manhua-grid', 'Manhua');
+
+  renderSidebar(d);
+}
+
+/* ─────────────────────────────────────────────────────
+   HOME SIDEBAR (Popular Series tabs + New Series + Genre)
+───────────────────────────────────────────────────── */
+let _wpopData = null;
+
+function renderSidebar(d) {
+  _wpopData = d?.popularRanked || {};
+  renderWpop('weekly');
+
+  const ns = $('ns-list');
+  if (ns) {
+    if (d?.newSeries?.length) {
+      ns.innerHTML = d.newSeries.map(m => `
+        <div class="ns-item" data-slug="${esc(m.slug)}">
+          <div class="ns-thumb"><img src="${esc(m.img || '')}" alt="${esc(m.title)}" loading="lazy"
+            onload="this.parentElement.classList.add('loaded')"
+            onerror="this.onerror=null;this.parentElement.classList.add('noimg','loaded');this.remove()"></div>
+          <div class="ns-info">
+            <div class="ns-title">${esc(m.title)}</div>
+            <div class="ns-meta">${(m.genres || []).map(esc).join(' · ')}${m.year ? ` · ${esc(m.year)}` : ''}</div>
+          </div>
+        </div>`).join('');
+    } else {
+      ns.innerHTML = `<div class="sw-empty">Series baru tidak tersedia.</div>`;
+    }
+  }
+  adjustSideSticky();
+}
+
+function renderWpop(range) {
+  const wrap = $('wpop-list');
+  if (!wrap) return;
+  const list = _wpopData?.[range] || [];
+  wrap.innerHTML = list.length
+    ? list.map(m => `
+      <div class="wpop-item" data-slug="${esc(m.slug)}">
+        <div class="wp-rank${m.rank <= 3 ? ' top' : ''}">${m.rank}</div>
+        <div class="wp-thumb"><img src="${esc(m.img || '')}" alt="${esc(m.title)}" loading="lazy"
+          onload="this.parentElement.classList.add('loaded')"
+          onerror="this.onerror=null;this.parentElement.classList.add('noimg','loaded');this.remove()"></div>
+        <div class="wp-info">
+          <div class="wp-title">${esc(m.title)}</div>
+          ${m.genres?.length ? `<div class="wp-genres">${m.genres.map(esc).join(' · ')}</div>` : ''}
+          ${m.score ? `
+          <div class="wp-rating">
+            <div class="wp-bar"><i style="width:${esc(m.pct || Math.round(parseFloat(m.score) * 10))}%"></i></div>
+            <span class="wp-score">★ ${esc(m.score)}</span>
+          </div>` : ''}
+        </div>
+      </div>`).join('')
+    : `<div class="sw-empty">Data tidak tersedia.</div>`;
+}
+
+$('wpop-tabs')?.addEventListener('click', e => {
+  const t = e.target.closest('.wtab');
+  if (!t) return;
+  $$('#wpop-tabs .wtab').forEach(b => b.classList.remove('active'));
+  t.classList.add('active');
+  renderWpop(t.dataset.range);
+});
+
+// Sidebar item click → detail
+$('wpop-list')?.addEventListener('click', e => {
+  const it = e.target.closest('.wpop-item');
+  if (it?.dataset.slug) openDetail(it.dataset.slug);
+});
+$('ns-list')?.addEventListener('click', e => {
+  const it = e.target.closest('.ns-item');
+  if (it?.dataset.slug) openDetail(it.dataset.slug);
+});
+
+/* Sticky sidebar: if taller than the viewport, anchor its bottom to the
+   viewport bottom instead of its top — so the whole sidebar scrolls into
+   view first, then sticks (like komikkita). */
+function adjustSideSticky() {
+  const side = document.querySelector('.home-side');
+  if (!side) return;
+  if (window.innerWidth <= 1024) { side.style.top = ''; return; }
+  const navH = document.querySelector('#navbar')?.offsetHeight || 0;
+  const h = side.offsetHeight;
+  const gap = 12;
+  const top = Math.min(navH + gap, window.innerHeight - h - gap);
+  side.style.top = `${top}px`;
+}
+window.addEventListener('resize', adjustSideSticky);
+window.addEventListener('load', adjustSideSticky);
+
+/* ─────────────────────────────────────────────────────
+   GENRE QUICK STRIP (below hero, like komikkita)
+───────────────────────────────────────────────────── */
+async function renderGenreStrip() {
+  const wrap = $('genre-strip-inner');
+  if (!wrap) return;
+
+  let list = [];
+  const d = await api(`${PROXY}/api/genres`);
+  if (d?.genres?.length) list = d.genres;
+  else list = GENRES_DEFAULT;
+
+  // Compact: only show a curated shortlist to keep the strip tidy
+  const HOT = ['action', 'adventure', 'comedy', 'drama', 'fantasy', 'horror', 'mystery',
+    'romance', 'sci-fi', 'slice-of-life', 'supernatural', 'psychological', 'martial-arts', 'isekai'];
+  const short = HOT.map(s => list.find(g => g.slug === s)).filter(Boolean);
+  const finalList = short.length >= 8 ? short : list.slice(0, 16);
+
+  wrap.innerHTML = finalList.map(g =>
+    `<button class="gs-chip" data-gslug="${esc(g.slug)}" data-gname="${esc(g.name)}">${esc(g.name)}</button>`
+  ).join('');
+
+  // Sidebar genre widget (full list, like komikkita)
+  const side = $('side-genres');
+  if (side) {
+    side.innerHTML = list.map(g =>
+      `<button class="sg-link" data-gslug="${esc(g.slug)}" data-gname="${esc(g.name)}">${esc(g.name)}</button>`
+    ).join('');
+  }
+  adjustSideSticky();
+}
+
+$('genre-strip-inner')?.addEventListener('click', e => {
+  const chip = e.target.closest('.gs-chip');
+  if (chip) loadGenre(chip.dataset.gslug, chip.dataset.gname, 1);
+});
+$('side-genres')?.addEventListener('click', e => {
+  const g = e.target.closest('.sg-link');
+  if (g) loadGenre(g.dataset.gslug, g.dataset.gname, 1);
+});
+
+/* ─────────────────────────────────────────────────────
+   HISTORY
+───────────────────────────────────────────────────── */
+function getHistory() {
+  try { return JSON.parse(localStorage.getItem('kz_history')) || []; }
+  catch { return []; }
+}
+
+function saveHistory(mangaSlug, title, img, chapterSlug, chapterTitle) {
+  let h = getHistory();
+  h = h.filter(x => x.mangaSlug !== mangaSlug);
+  h.unshift({ mangaSlug, title, img, chapterSlug, chapterTitle, time: Date.now() });
+  if (h.length > 15) h = h.slice(0, 15);
+  try { localStorage.setItem('kz_history', JSON.stringify(h)); } catch { }
+}
+
+function clearHistory() {
+  localStorage.removeItem('kz_history');
+  renderHistory();
+}
+
+/* ─── Statistik baca harian + streak ─── */
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const getReadStats = () => { try { return JSON.parse(localStorage.getItem('kz_read_stats')) || {}; } catch { return {}; } };
+function bumpReadStat() {
+  try {
+    const s = getReadStats();
+    const k = dayKey();
+    s[k] = (s[k] || 0) + 1;
+    // prune > 120 hari
+    const cutoff = dayKey(new Date(Date.now() - 120 * 864e5));
+    for (const key of Object.keys(s)) if (key < cutoff) delete s[key];
+    localStorage.setItem('kz_read_stats', JSON.stringify(s));
+  } catch {}
+}
+function calcStreak(s) {
+  let streak = 0;
+  const d = new Date();
+  if (!s[dayKey(d)]) d.setDate(d.getDate() - 1); // hari ini belum baca → mulai dari kemarin
+  while (s[dayKey(d)] > 0) { streak++; d.setDate(d.getDate() - 1); }
+  return streak;
+}
+function renderReadStats() {
+  const s = getReadStats();
+  const today = s[dayKey()] || 0;
+  let week = 0;
+  for (let i = 0; i < 7; i++) week += s[dayKey(new Date(Date.now() - i * 864e5))] || 0;
+  const total = Object.values(s).reduce((a, b) => a + b, 0);
+  const streak = calcStreak(s);
+  const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+  set('st-today', today);
+  set('st-week', week);
+  set('st-total', total >= 1000 ? (total / 1000).toFixed(1) + 'k' : total);
+  set('st-streak', streak);
+}
+
+function renderHistory() {
+  const h = getHistory();
+  const blk = $('history-blk');
+  const row = $('history-row');
+  if (!blk || !row) return;
+
+  if (!h.length) { blk.style.display = 'none'; return; }
+  blk.style.display = '';
+  row.innerHTML = h.map(x => `
+    <div class="hist-card" data-ch="${esc(x.chapterSlug)}">
+      <img class="hist-img" src="${esc(x.img || '')}" loading="lazy" onerror="this.onerror=null;this.style.display='none'">
+      <div class="hist-info">
+        <div class="hist-title">${esc(x.title)}</div>
+        <div class="hist-ch">${esc(x.chapterTitle)}</div>
+        <div class="hist-time">Dibaca pada ${new Date(x.time).toLocaleDateString('id-ID')}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+$('history-row')?.addEventListener('click', e => {
+  const c = e.target.closest('.hist-card');
+  if (c?.dataset.ch) openReader(c.dataset.ch, '');
+});
+
+function renderLibrary() {
+  const grid = $('library-grid');
+  if (!grid) return;
+  updateOffCount();
+  renderReadStats();
+  const list = (function() { try { return JSON.parse(localStorage.getItem('kz_bookmarks')) || []; } catch { return []; } })();
+  
+  if (!list.length) {
+    grid.innerHTML = `<div class="empty-box" style="grid-column: 1 / -1; padding: 4rem 1rem;">
+      <div class="ei">${ic('bookmark')}</div>
+      <div class="et">Library Kosong</div>
+      <div class="es">Anda belum menyimpan komik apa pun. Klik "Simpan Favorit" pada komik untuk membacanya nanti.</div>
+    </div>`;
+    return;
+  }
+  
+  grid.innerHTML = list.map(m => {
+    // Progress baca: posisi chapter terakhir dibaca / total chapter
+    const hist = getHistory().find(x => x.mangaSlug === m.slug);
+    let progHtml = '';
+    if (hist && m.totalCh) {
+      const num = String(hist.chapterTitle || '').match(/[\d.]+/);
+      const cur = num ? parseFloat(num[0]) : 0;
+      const pct = m.totalCh ? Math.min(100, Math.round(cur / m.totalCh * 100)) : 0;
+      progHtml = `<div class="kc-prog"><div class="kc-prog-bar" style="width:${pct}%"></div></div>
+        <div class="kc-prog-txt">Ch ${cur || '?'} / ${m.totalCh} • ${pct}%</div>`;
+    } else if (m.totalCh) {
+      progHtml = `<div class="kc-prog-txt dim">${m.totalCh} chapter • belum dibaca</div>`;
+    }
+    return `
+    <div class="komik-card" data-slug="${esc(m.slug)}">
+      <div class="kc-thumb">
+        <img class="kc-img" src="${esc(m.img || '')}" loading="lazy" onerror="this.onerror=null;this.parentElement.classList.add('noimg');this.remove()">
+        ${m.type ? `<div class="kc-type t-${esc(m.type.toLowerCase())}">${esc(m.type)}</div>` : ''}
+        ${m.score ? `<div class="kc-score">★ ${esc(m.score)}</div>` : ''}
+      </div>
+      <div class="kc-body">
+        <div class="kc-title">${esc(m.title)}</div>
+        ${progHtml}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+$('library-grid')?.addEventListener('click', e => {
+  const c = e.target.closest('.komik-card');
+  if (c?.dataset.slug) openDetail(c.dataset.slug);
+});
+$('clear-history')?.addEventListener('click', clearHistory);
+
+/* ─────────────────────────────────────────────────────
+   EXPLORE
+───────────────────────────────────────────────────── */
+async function loadExplore(pg = 1) {
+  gridLoading('exp-grid');
+  let url = `${PROXY}/api/list?page=${pg}&order=${expSort}`;
+  if (expType) url += `&type=${encodeURIComponent(expType)}`;
+  if (expStatus) url += `&status=${encodeURIComponent(expStatus)}`;
+  const d = await api(url);
+  if (!d) {
+    $('exp-grid').innerHTML = retryBox('Daftar komik gagal dimuat.');
+    $('exp-pager').innerHTML = '';
+    return;
+  }
+  renderCards('exp-grid', d.items, { emptyMsg: 'Tidak ada komik dengan filter ini' });
+  paginate('exp-pager', pg, d.totalPages || 1, 'loadExplore');
+}
+window.loadExplore = loadExplore;
+
+$$('#pg-explore .filt[data-t]').forEach(b => b.addEventListener('click', () => {
+  $$('#pg-explore .filt[data-t]').forEach(x => x.classList.remove('active'));
+  b.classList.add('active'); expType = b.dataset.t; loadExplore(1);
+}));
+$$('#pg-explore .sfilt').forEach(b => b.addEventListener('click', () => {
+  $$('#pg-explore .sfilt').forEach(x => x.classList.remove('active'));
+  b.classList.add('active'); expStatus = b.dataset.s; loadExplore(1);
+}));
+$('exp-sort').addEventListener('change', () => { expSort = $('exp-sort').value; loadExplore(1); });
+
+/* ─────────────────────────────────────────────────────
+   TOP
+───────────────────────────────────────────────────── */
+async function loadTop(pg = 1) {
+  gridLoading('top-grid');
+  let url = `${PROXY}/api/top?page=${pg}`;
+  if (topType) url += `&type=${encodeURIComponent(topType)}`;
+  const d = await api(url);
+  if (!d) {
+    $('top-grid').innerHTML = retryBox('Top komik gagal dimuat.');
+    $('top-pager').innerHTML = '';
+    return;
+  }
+  renderCards('top-grid', d.items);
+  paginate('top-pager', pg, d.totalPages || 1, 'loadTop');
+}
+window.loadTop = loadTop;
+
+$$('#pg-top .filt').forEach(b => b.addEventListener('click', () => {
+  $$('#pg-top .filt').forEach(x => x.classList.remove('active'));
+  b.classList.add('active'); topType = b.dataset.t === 'all' ? '' : b.dataset.t; loadTop(1);
+}));
+
+/* ─────────────────────────────────────────────────────
+   JADWAL UPDATE (Senin–Minggu)
+───────────────────────────────────────────────────── */
+let schData = null;
+let schDay = (() => { const d = new Date().getDay(); return d === 0 ? 7 : d; })(); // 1=Senin..7=Minggu
+
+async function loadSchedule() {
+  gridLoading('sch-grid');
+  if (!schData) {
+    const d = await api(`${PROXY}/api/schedule`);
+    if (!d || !d.days) {
+      $('sch-grid').innerHTML = retryBox('Jadwal gagal dimuat.');
+      return;
+    }
+    schData = d.days;
+  }
+  $$('#sch-days .filt').forEach(b => b.classList.toggle('active', +b.dataset.d === schDay));
+  renderCards('sch-grid', schData[schDay] || [], { emptyMsg: 'Belum ada komik yang update hari ini' });
+}
+window.loadSchedule = loadSchedule;
+
+$$('#sch-days .filt').forEach(b => b.addEventListener('click', () => {
+  $$('#sch-days .filt').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  schDay = +b.dataset.d;
+  renderCards('sch-grid', (schData && schData[schDay]) || [], { emptyMsg: 'Belum ada komik yang update hari ini' });
+}));
+
+/* ─────────────────────────────────────────────────────
+   ALL SERIES
+───────────────────────────────────────────────────── */
+async function loadAllSeries(pg = 1) {
+  gridLoading('all-grid');
+  let url = `${PROXY}/api/list?page=${pg}&order=update`;
+  if (allType) url += `&type=${encodeURIComponent(allType)}`;
+  const d = await api(url);
+  if (!d) {
+    $('all-grid').innerHTML = retryBox('Daftar seri gagal dimuat.');
+    $('all-pager').innerHTML = '';
+    return;
+  }
+  renderCards('all-grid', d.items);
+  paginate('all-pager', pg, d.totalPages || 1, 'loadAllSeries');
+}
+window.loadAllSeries = loadAllSeries;
+
+$$('#pg-allseries .filt[data-t]').forEach(b => b.addEventListener('click', () => {
+  $$('#pg-allseries .filt[data-t]').forEach(x => x.classList.remove('active'));
+  b.classList.add('active'); allType = b.dataset.t; loadAllSeries(1);
+}));
+
+/* ─────────────────────────────────────────────────────
+   GENRE PAGE
+───────────────────────────────────────────────────── */
+async function buildGenreTiles() {
+  const grid = $('genre-grid');
+  if (!grid) return;
+
+  let list = [];
+  const d = await api(`${PROXY}/api/genres`);
+  if (d?.genres?.length) list = d.genres;
+  else list = GENRES_DEFAULT; // offline fallback
+
+  const iconFor = name => ic((GENRES_DEFAULT.find(g => g.name.toLowerCase() === name.toLowerCase()) || {}).icon || 'library');
+
+  grid.innerHTML = list.map(g => `
+    <div class="genre-tile" title="${esc(g.name)}" data-gslug="${esc(g.slug)}" data-gname="${esc(g.name)}">
+      <span class="genre-icon">${iconFor(g.name)}</span>
+      <span class="genre-name">${esc(g.name)}</span>
+    </div>`).join('');
+
+  grid.onclick = e => {
+    const t = e.target.closest('.genre-tile');
+    if (t) loadGenre(t.dataset.gslug, t.dataset.gname, 1);
+  };
+}
+
+async function loadGenre(slug, name, pg = 1) {
+  navigate('genreview');
+  setUrl(`/genre/${slug}`, `Genre ${name}`);
+  const ht = $('genre-view-title');
+  if (ht) ht.textContent = name;
+  gridLoading('genre-view-grid', 12);
+  const d = await api(`${PROXY}/api/genre/${encodeURIComponent(slug)}?page=${pg}`);
+  if (!d) {
+    $('genre-view-grid').innerHTML = retryBox(`Komik genre "${name}" gagal dimuat.`);
+    $('genre-view-pager').innerHTML = '';
+    return;
+  }
+  renderCards('genre-view-grid', d.items);
+  paginate('genre-view-pager', pg, d.totalPages || 1, 'loadGenreCb');
+}
+window.loadGenreCb = (pg) => loadGenre(gSlug, gName, pg);
+
+let gSlug = '', gName = '';
+
+/* ─────────────────────────────────────────────────────
+   DETAIL PAGE
+───────────────────────────────────────────────────── */
+async function openDetail(slug) {
+  if (!slug) return;
+  prevPg = curPg;
+  navigate('detail');
+  setUrl(`/manga/${slug}`);
+  const root = $('detail-root');
+  root.innerHTML = SKEL_DETAIL;
+
+  const d = await api(`${PROXY}/api/manga/${encodeURIComponent(slug)}`);
+  if (!d || !d.title) {
+    root.innerHTML = `<div class="empty-box" style="padding:5rem">
+      <div class="ei">${ic('frown')}</div><div class="et">Gagal memuat komik</div>
+      <div class="es">Sumber data mungkin sibuk. Silakan coba lagi.</div>
+      <button class="btn-primary" style="margin-top:1rem" onclick="openDetail('${esc(slug)}')">${ic('refresh')} Coba Lagi</button>
+      <button class="btn-primary" style="margin-top:1rem;background:transparent;color:inherit" onclick="goBack()">← Kembali</button>
+    </div>`;
+    return;
+  }
+
+  const scCol = '#d4af37';
+  const syn = d.synopsis || 'Sinopsis tidak tersedia.';
+  const shortDesc = syn.length > 150 ? syn.substring(0, 147) + '...' : syn;
+  setUrl(`/manga/${slug}`, d.title, shortDesc, d.img);
+
+  root.innerHTML = `
+    <button class="detail-back" onclick="goBack()">← Kembali</button>
+
+    <div class="d-hero">
+      <div class="d-bg" style="background-image:url('${esc(d.img || '')}')"></div>
+      <div class="d-fog"></div>
+      <div class="d-wrap">
+        <img class="d-cover" src="${esc(d.img || '')}" alt="${esc(d.title)}" loading="lazy"
+          onerror="this.onerror=null;this.style.display='none'">
+        <div class="d-info">
+          <h1 class="d-title">${esc(d.title)}</h1>
+          ${d.altTitle ? `<div class="d-alt">${esc(d.altTitle)}</div>` : ''}
+          <div class="d-tags">
+            ${d.type ? `<span class="tag t-${esc(d.type.toLowerCase())}">${esc(d.type)}</span>` : ''}
+            ${d.status ? `<span class="tag ${d.status.toLowerCase().includes('ongoing') ? 't-on' : 't-end'}">${esc(d.status)}</span>` : ''}
+            ${(d.genres || []).slice(0, 3).map(g => `<span class="tag t-genre">${esc(g)}</span>`).join('')}
+          </div>
+          <div class="d-stats">
+            ${d.score ? `<div class="d-stat"><div class="d-val sc" style="color:${scCol}">★ ${esc(d.score)}</div><div class="d-lbl-s">Score</div></div>` : ''}
+            ${(d.chapters || []).length ? `<div class="d-stat"><div class="d-val">${d.chapters.length}</div><div class="d-lbl-s">Chapter</div></div>` : ''}
+          </div>
+          <div class="d-btns">
+            <button class="btn-primary" id="d-read-btn"></button>
+            <button class="btn-ghost" id="d-latest-btn">Baca Chapter Terbaru</button>
+            <button class="btn-ghost" id="d-bm-btn" style="padding: 0 10px; font-size: 1.1rem;" title="Simpan ke Library">${ic('bookmark')}</button>
+            <button class="btn-ghost" id="d-share-btn" style="padding: 0 10px; font-size: 1.1rem;" title="Bagikan komik ini">${ic('upload')}</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    ${adBlock(2)}
+
+    <div class="d-body">
+      <div>
+        <div class="d-synopsis"><h3>Sinopsis</h3><p>${esc(syn)}</p></div>
+        ${(d.genres || []).length ? `
+        <div class="d-genre-tags">
+          ${d.genres.map(g => `<span class="d-gtag" data-gslug="${esc(g.toLowerCase().replace(/\s+/g, '-'))}" data-gname="${esc(g)}">${esc(g)}</span>`).join('')}
+        </div>` : ''}
+      </div>
+      <div class="d-card">
+        <h3>Informasi</h3>
+        ${dRow('Tipe', d.type)}
+        ${dRow('Status', d.status)}
+        ${dRow('Author', d.author)}
+        ${dRow('Score', d.score)}
+      </div>
+    </div>
+
+    <!-- Slot iklan -->
+    ${adBlock(1)}
+
+    <!-- Chapter list -->
+    <div class="ch-section" id="ch-section">
+      <h3><span>${ic('library')} Daftar Chapter</span></h3>
+      <div class="ch-list" id="ch-list">
+        ${buildChapterList(d.chapters || [], { slug, title: d.title, img: d.img })}
+      </div>
+    </div>
+
+    <!-- Slot iklan -->
+    ${adBlock(1)}
+
+    <!-- Komik mirip -->
+    <div class="ch-section" id="similar-section">
+      <h3><span>${ic('library')} Komik Mirip</span></h3>
+      <div class="card-grid" id="similar-grid"></div>
+    </div>`;
+
+  // Wire up interactions
+  // Tombol utama: "Lanjut Baca" bila pengunjung punya riwayat, selain itu
+  // "Baca Chapter Awal". Tombol kedua selalu "Baca Chapter Terbaru".
+  const readBtn = $('d-read-btn');
+  const latestBtn = $('d-latest-btn');
+  const bmBtn = $('d-bm-btn');
+  const shareBtn = $('d-share-btn');
+  if (shareBtn) shareBtn.onclick = async () => {
+    const shareData = {
+      title: d.title,
+      text: `Baca ${d.title} bahasa Indonesia gratis di KomikZone!`,
+      url: location.href
+    };
+    if (navigator.share) {
+      try { await navigator.share(shareData); } catch {}
+    } else {
+      try {
+        await navigator.clipboard.writeText(location.href);
+        showToast('Link disalin! Bagikan ke temanmu', 2500);
+      } catch { showToast('Gagal menyalin link', 2000); }
+    }
+  };
+
+  // Logic for Bookmarks
+  const getBms = () => { try { return JSON.parse(localStorage.getItem('kz_bookmarks')) || []; } catch { return []; } };
+  const bms = getBms();
+  let isBm = bms.some(b => b.slug === slug);
+  bmBtn.innerHTML = isBm ? ic('check') + ' Tersimpan' : ic('bookmark') + ' Simpan Favorit';
+  if (isBm) bmBtn.classList.add('active-bm');
+
+  bmBtn.onclick = () => {
+    let list = getBms();
+    if (isBm) {
+      list = list.filter(b => b.slug !== slug);
+      bmBtn.innerHTML = ic('bookmark') + ' Simpan Favorit';
+      bmBtn.classList.remove('active-bm');
+      showToast('Dihapus dari Library', 2000);
+    } else {
+      list.unshift({ slug, title: d.title, img: d.img, score: d.score, type: d.type, totalCh: (d.chapters || []).length });
+      bmBtn.innerHTML = ic('check') + ' Tersimpan';
+      bmBtn.classList.add('active-bm');
+      showToast('Disimpan ke Library', 2000);
+    }
+    isBm = !isBm;
+    try { localStorage.setItem('kz_bookmarks', JSON.stringify(list)); } catch {}
+  };
+  const chaptersArr = d.chapters || [];
+  if (!chaptersArr.length) {
+    readBtn.textContent = 'Tidak Ada Chapter';
+    readBtn.disabled = true;
+    readBtn.style.opacity = '.4';
+    latestBtn.style.display = 'none';
+  } else {
+    const hist = getHistory().find(x => x.mangaSlug === slug);
+    const hIdx = hist ? chaptersArr.findIndex(c => c.slug === hist.chapterSlug) : -1;
+    if (hIdx >= 0) {
+      // Chapter terakhir selesai dibaca (sampai bawah) & masih ada yang lebih
+      // baru → lanjut ke chapter berikutnya; kalau berhenti di tengah, buka lagi chapter itu
+      const target = (hist.done && hIdx > 0) ? hIdx - 1 : hIdx;
+      readBtn.innerHTML = ic('play') + ` Lanjut Baca ${chaptersArr[target].title || 'Chapter'}`;
+      readBtn.onclick = () => openReader(chaptersArr[target].slug, d.title);
+    } else {
+      // Daftar chapter terbaru-dulu: chapter awal ada di index terakhir
+      readBtn.innerHTML = ic('book') + ' Baca Chapter Awal';
+      readBtn.onclick = () => openReader(chaptersArr[chaptersArr.length - 1].slug, d.title);
+    }
+    latestBtn.onclick = () => openReader(chaptersArr[0].slug, d.title);
+  }
+  root.querySelectorAll('.d-gtag').forEach(t => t.addEventListener('click', () =>
+    loadGenre(t.dataset.gslug, t.dataset.gname, 1)));
+
+  _curChapters = (d.chapters || []).map(c => ({ slug: c.slug, title: c.title, date: c.date }));
+  _curTitle = d.title;
+  _curImg = d.img;
+  _curMangaSlug = slug;
+  // tandai tombol download untuk chapter yg sudah tersimpan offline
+  markDownloadedButtons();
+  // update total chapter di bookmark (untuk progress bar library)
+  try {
+    const bl = getBmsGlobal();
+    const b = bl.find(x => x.slug === slug);
+    const tc = (d.chapters || []).length;
+    if (b && b.totalCh !== tc) { b.totalCh = tc; localStorage.setItem('kz_bookmarks', JSON.stringify(bl)); }
+  } catch {}
+  // muat rekomendasi komik mirip (berdasar genre)
+  loadSimilar(slug, d.genres || []);
+  // Daftar chapter dari server bisa belum lengkap (disusun bertahap dari
+  // sumber yang lagi rusak) — perdalam diam-diam selama halaman ini dibuka.
+  deepenDetailChapters(slug, d);
+}
+
+/* Perdalam daftar chapter di latar belakang: selama halaman detail komik
+   ini masih dibuka dan chapter paling awal belum ketemu, ambil ulang data
+   komik beberapa kali (server melanjutkan penyusunan daftarnya di antara
+   panggilan) lalu gabungkan + gambar ulang daftarnya di tempat. Berhenti
+   saat sudah sampai chapter 1, saat tidak ada kemajuan, atau saat
+   pengunjung pindah halaman. */
+async function deepenDetailChapters(slug, d) {
+  const numOf = (c) => {
+    const m = /(\d+(?:\.\d+)?)/.exec(c?.title || '');
+    return m ? parseFloat(m[1]) : null;
+  };
+  let stale = 0;
+  for (let attempt = 1; attempt <= 6; attempt++) {
+    const nums = _curChapters.map(numOf).filter(n => n != null);
+    const minN = nums.length ? Math.min(...nums) : Infinity;
+    if (minN <= 1) return;
+    await new Promise(r => setTimeout(r, 5000));
+    if (_curMangaSlug !== slug || !$('ch-list')) return;
+    const nd = await api(`${PROXY}/api/manga/${encodeURIComponent(slug)}?d=${attempt}`, 30000);
+    if (_curMangaSlug !== slug || !$('ch-list')) return;
+    if (!nd?.chapters?.length) { if (++stale >= 2) return; continue; }
+    const merged = new Map();
+    for (const c of nd.chapters) merged.set(c.slug, { slug: c.slug, title: c.title, date: c.date });
+    for (const c of _curChapters) if (!merged.has(c.slug)) merged.set(c.slug, c);
+    const arr = [...merged.values()].sort((a, b) => (numOf(b) ?? 0) - (numOf(a) ?? 0));
+    if (arr.length <= _curChapters.length) { if (++stale >= 2) return; continue; }
+    stale = 0;
+    _curChapters = arr;
+    $('ch-list').innerHTML = buildChapterList(_curChapters, { slug, title: d.title, img: d.img });
+    markDownloadedButtons();
+    // Perbaiki tombol baca + angka statistik mengikuti daftar yang membesar
+    const readBtn = $('d-read-btn'), latestBtn = $('d-latest-btn');
+    if (readBtn && (readBtn.disabled || (readBtn.textContent || '').includes('Baca Chapter Awal'))) {
+      readBtn.disabled = false;
+      readBtn.style.opacity = '';
+      readBtn.innerHTML = ic('book') + ' Baca Chapter Awal';
+      readBtn.onclick = () => openReader(_curChapters[_curChapters.length - 1].slug, d.title);
+    }
+    if (latestBtn) {
+      latestBtn.style.display = '';
+      latestBtn.onclick = () => openReader(_curChapters[0].slug, d.title);
+    }
+    document.querySelectorAll('#detail-root .d-stat').forEach(st => {
+      if ((st.querySelector('.d-lbl-s')?.textContent || '') === 'Chapter') {
+        const v = st.querySelector('.d-val');
+        if (v) v.textContent = _curChapters.length;
+      }
+    });
+  }
+}
+
+// Rekomendasi: komik dengan genre sama, urut rating tertinggi
+async function loadSimilar(curSlug, genres) {
+  const sec = $('similar-section'), grid = $('similar-grid');
+  if (!sec || !grid) return;
+  if (!genres.length) { sec.classList.add('hidden'); return; }
+  grid.innerHTML = SKEL_CARD.repeat(6);
+  try {
+    const seen = new Set([curSlug]);
+    const items = [];
+    for (const g of genres.slice(0, 2)) {
+      const r = await api(`${PROXY}/api/list?page=1&order=score&genre=${encodeURIComponent(g)}`);
+      for (const m of (r?.items || [])) {
+        if (!seen.has(m.slug)) { seen.add(m.slug); items.push(m); }
+        if (items.length >= 12) break;
+      }
+      if (items.length >= 12) break;
+    }
+    if (!items.length) { sec.classList.add('hidden'); return; }
+    sec.classList.remove('hidden');
+    renderCards('similar-grid', items);
+  } catch { sec.classList.add('hidden'); }
+}
+
+function dRow(l, v) {
+  if (!v || v === '-') return '';
+  return `<div class="d-row"><span class="d-rl">${esc(l)}</span><span class="d-rv">${esc(v)}</span></div>`;
+}
+
+/* Slot iklan placeholder — banner seragam 16:2 (pola Shinigami).
+   Blok berisi n banner: di reader Shinigami ada 7 banner sebelum
+   halaman pertama dan 2 banner sebelum kolom komentar. */
+const adBlock = (n = 1) => `<div class="ad-block">${Array(n).fill(
+  `<div class="ad-box ad-728">Slot iklan tersedia. <a href="mailto:dknimelol@gmail.com">Hubungi dknimelol@gmail.com</a></div>`
+).join('')}</div>`;
+
+// Build chapter list with range tabs (Ch 1–50, 51–100, etc.)
+// Server returns newest first, so we reverse to show Ch 1 at top
+function buildChapterList(chapters, manga) {
+  if (!chapters.length) return `<div class="ch-empty">${ic('inbox')} Belum ada chapter tersedia.</div>`;
+
+  const key = ((manga && manga.slug) || '_cur').replace(/[^a-z0-9-]/gi, '');
+  const sorted = [...chapters].reverse(); // oldest → newest
+
+  const renderItem = (c) => `
+    <div class="ch-item" data-ch="${esc(c.slug)}">
+      <span class="ch-num">${esc(c.title || 'Chapter')}</span>
+      <span class="ch-title-txt"></span>
+      <span class="ch-date">${esc(c.date || '')}</span>
+      <button class="ch-dl-btn" data-dl="${esc(c.slug)}" title="Download untuk dibaca offline">${ic('download')}</button>
+      <button class="ch-read-btn">${ic('book')} Baca</button>
+    </div>`;
+
+  const RANGE = 50;
+  const totalRanges = Math.ceil(sorted.length / RANGE);
+
+  if (totalRanges <= 1) {
+    return `<div class="ch-range-panel" id="chr-${key}-0">${sorted.map(renderItem).join('')}</div>`;
+  }
+
+  const tabs = Array.from({ length: totalRanges }, (_, i) => {
+    const start = i * RANGE + 1;
+    const end = Math.min((i + 1) * RANGE, sorted.length);
+    return `<button class="ch-range-btn${i === 0 ? ' active' : ''}" data-rkey="${key}" data-ridx="${i}">Ch ${start}–${end}</button>`;
+  }).join('');
+
+  const panels = Array.from({ length: totalRanges }, (_, i) =>
+    `<div class="ch-range-panel${i === 0 ? '' : ' hidden'}" id="chr-${key}-${i}">${sorted.slice(i * RANGE, (i + 1) * RANGE).map(renderItem).join('')}</div>`
+  ).join('');
+
+  return `<div class="ch-range-tabs" id="chrt-${key}">${tabs}</div>${panels}`;
+}
+
+// Delegated: chapter range tabs + chapter items
+document.addEventListener('click', e => {
+  const tab = e.target.closest('.ch-range-btn');
+  if (tab) {
+    const key = tab.dataset.rkey, idx = tab.dataset.ridx;
+    document.querySelectorAll(`[id^="chr-${key}-"]`).forEach(el => el.classList.add('hidden'));
+    $(`chr-${key}-${idx}`)?.classList.remove('hidden');
+    const tabBar = document.getElementById(`chrt-${key}`);
+    tabBar?.querySelectorAll('.ch-range-btn').forEach((b, i) => b.classList.toggle('active', String(i) === String(idx)));
+    return;
+  }
+  const item = e.target.closest('.ch-item');
+  if (item?.dataset.ch) openReader(item.dataset.ch, _curTitle);
+});
+
+/* ─────────────────────────────────────────────────────
+   READER
+───────────────────────────────────────────────────── */
+let _curChapters = [];
+let _curTitle = '';
+let _curImg = '';
+let _curMangaSlug = '';
+let _rChIdx = 0;
+let _chReadCount = parseInt(localStorage.getItem('kz_ch_read') || '0');
+
+/** Tandai chapter terakhir yang dibaca sebagai selesai (scroll sampai bawah).
+ *  Dipakai tombol "Lanjut Baca" di halaman detail untuk melompat ke chapter
+ *  berikutnya, bukan mengulang chapter yang sudah tamat dibaca. */
+function markChapterDone() {
+  if (!_curMangaSlug) return;
+  const h = getHistory();
+  const e = h.find(x => x.mangaSlug === _curMangaSlug);
+  if (e && !e.done) {
+    e.done = true;
+    try { localStorage.setItem('kz_history', JSON.stringify(h)); } catch { }
+  }
+}
+
+/* Auto-next: saat scroll mentok di paling bawah reader, otomatis lanjut ke
+   chapter berikutnya setelah jeda singkat (bisa dibatalkan dengan scroll balik
+   ke atas). Tombol next manual tetap ada. */
+let _rAutoTimer = null;
+let _rMaxScroll = 0;
+
+function readerAutoNext() {
+  if (curPg !== 'reader' || _rChIdx <= 0) return; // tidak ada chapter berikutnya
+  if (!$('reader-pages').querySelector('.r-page img')) return; // gambar belum termuat
+  _rMaxScroll = Math.max(_rMaxScroll, window.scrollY);
+  // Butuh scroll sungguhan dulu — mencegah auto-next berantai di chapter pendek
+  if (_rMaxScroll <= 200) return;
+  const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 80;
+  if (atBottom) {
+    if (_rAutoTimer) return;
+    showToast('Lanjut ke chapter berikutnya…', 500);
+    _rAutoTimer = setTimeout(() => {
+      _rAutoTimer = null;
+      hideToast(); // hilang tepat saat pindah chapter
+      goReaderChapter(-1);
+    }, 1500);
+  } else if (_rAutoTimer) {
+    clearTimeout(_rAutoTimer);
+    _rAutoTimer = null;
+  }
+}
+
+async function openReader(chSlug, title, opts = {}) {
+  if (!chSlug) return;
+  const isReload = !!opts.isReload;
+  navigate('reader');
+  setUrl(`/chapter/${chSlug}`);
+
+  const pages = $('reader-pages');
+  pages.innerHTML = SKEL_READER;
+
+  // If _curChapters is empty (opened from history/cards without visiting detail),
+  // the chapter response carries the manga's chapter list + metadata — no guessing.
+  let chData = null;
+  const chapterApiUrl = `${PROXY}/api/chapter?slug=${encodeURIComponent(chSlug)}`;
+  if (!_curChapters.length && chSlug) {
+    chData = await api(chapterApiUrl, 60000);
+    if (chData?.chapters?.length) {
+      _curChapters = chData.chapters.map(c => ({ slug: c.slug, title: c.title, date: c.date }));
+      _curMangaSlug = chData.mangaSlug || '';
+      if (!_curTitle) _curTitle = chData.mangaTitle || title || '';
+      if (!_curImg) _curImg = chData.img || '';
+    }
+  }
+
+  _rChIdx = _curChapters.findIndex(c => c.slug === chSlug);
+  if (_rChIdx < 0) _rChIdx = 0;
+
+  const ch = _curChapters[_rChIdx] || { slug: chSlug, title: 'Chapter' };
+  const fullTitle = `${title || _curTitle || ''} ${ch.title || ''}`.trim();
+  $('r-title').textContent = `${title || _curTitle || ''} — ${ch.title || 'Chapter'}`;
+  setUrl(`/chapter/${chSlug}`, fullTitle, `Baca ${fullTitle} bahasa Indonesia gratis di KomikZone!`, _curImg);
+
+  if (_curMangaSlug && ch.slug) {
+    saveHistory(_curMangaSlug, _curTitle, _curImg, ch.slug, ch.title || 'Chapter');
+    if (!isReload) bumpReadStat();
+  }
+
+  // Counter 15 chapter (reload tidak dihitung sebagai baca chapter baru)
+  if (!isReload) {
+    _chReadCount++;
+    try { localStorage.setItem('kz_ch_read', _chReadCount.toString()); } catch { }
+    if (_chReadCount % 15 === 0) showTrakteerPopup();
+  }
+
+  pages.innerHTML = SKEL_READER;
+
+  let d = chData || await api(chapterApiUrl, 60000);
+  if (!d) {
+    // One retry after a short pause: upstream has been flaky since
+    // Shinigami's migration — a single transient 502/timeout must not
+    // dead-end the reader at "Gambar tidak tersedia".
+    await new Promise(r => setTimeout(r, 1500));
+    d = await api(chapterApiUrl, 60000);
+  }
+  let imgs = d?.images || [];
+
+  // Prioritaskan versi offline (IndexedDB) jika chapter ini sudah didownload
+  let isOffline = false;
+  try {
+    const offImgs = await getOfflineImages(chSlug);
+    if (offImgs) { imgs = offImgs; isOffline = true; }
+  } catch {}
+
+  if (!imgs.length) {
+    pages.innerHTML = `<div class="reader-error">
+      <span class="ei">${ic('frown')}</span>
+      <h3>Gambar tidak tersedia</h3>
+      <p>Chapter ini belum bisa dimuat. Coba lagi atau pilih chapter lain.</p>
+      <div style="display:flex;gap:.75rem;justify-content:center;flex-wrap:wrap">
+        <button class="btn-primary" onclick="openReader('${esc(chSlug)}','${esc(title || _curTitle || '')}')">${ic('refresh')} Coba Lagi</button>
+        <button class="btn-primary" style="background:transparent;color:inherit" onclick="navigate('detail')">← Kembali ke Detail</button>
+      </div>
+    </div>`;
+    return;
+  }
+
+  // Tidak ada iklan sebelum halaman pertama maupun di tengah chapter, agar
+  // aluran baca tidak terganggu. Iklan hanya ada sebelum kolom komentar.
+  let pagesHtml = '';
+  imgs.forEach((src, i) => {
+    pagesHtml += `<div class="r-page">
+      <img src="${esc(saverUrl(src))}" alt="Halaman ${i + 1}" loading="${i < 3 ? 'eager' : 'lazy'}">
+    </div>`;
+  });
+  pages.innerHTML = pagesHtml;
+  applyBrightness();
+  if (isOffline) {
+    $('r-title').insertAdjacentHTML('beforeend', ' ' + ic('download'));
+    $('r-title').title = 'Dibaca dari penyimpanan offline';
+  }
+
+  // Iklan sebelum komentar: blok 2 banner (pola comment-1 Shinigami)
+  pages.insertAdjacentHTML('beforeend', adBlock(2));
+
+
+
+  // Placeholder while each image loads; swap to error msg on failure
+  let loaded = 0;
+  pages.querySelectorAll('.r-page img').forEach(img => {
+    const pageEl = img.parentElement;
+    img.addEventListener('load', () => { loaded++; img.classList.add('loaded'); });
+    img.addEventListener('error', () => {
+      img.remove();
+      pageEl.innerHTML = `<div class="r-page-err" data-retry="${esc(img.src)}">${ic('alert')} Gagal memuat halaman ini. <span class="r-retry" role="button">Coba lagi</span></div>`;
+    });
+  });
+
+  updateReaderNav();
+  updateAutoNextBtn();
+  setupAutoNext();
+  if (_rAutoTimer) { clearTimeout(_rAutoTimer); _rAutoTimer = null; }
+  _rMaxScroll = 0;
+  if (opts.keepPageIdx != null) {
+    // Reload: kembalikan posisi baca ke halaman semula
+    requestAnimationFrame(() => restoreReaderPage(opts.keepPageIdx));
+  } else {
+    window.scrollTo({ top: 0 });
+  }
+}
+
+/* Kembalikan posisi baca ke halaman ke-idx setelah reload chapter */
+function restoreReaderPage(idx) {
+  const el = document.querySelectorAll('#reader-pages .r-page')[idx];
+  if (!el) { window.scrollTo({ top: 0 }); return; }
+  const go = () => {
+    const y = el.getBoundingClientRect().top + window.scrollY - 70; // di bawah toolbar
+    window.scrollTo({ top: Math.max(0, y) });
+  };
+  go();
+  // Sesuaikan sekali lagi saat gambar halaman itu selesai dimuat
+  // (tinggi placeholder shimmer bisa berubah)
+  const img = el.querySelector('img');
+  if (img && !img.complete) img.addEventListener('load', go, { once: true });
+}
+
+function updateReaderNav() {
+  const n = _curChapters.length;
+  // Tampilkan nomor chapter sebenarnya, bukan posisi index
+  // (daftar terbaru-dulu: chapter 1 ada di index terakhir)
+  const num = (_curChapters[_rChIdx]?.title || '').match(/[\d.]+/);
+  const label = num ? `${num[0]} / ${n}` : `${_rChIdx + 1} / ${n}`;
+  $('r-ch-info').textContent = label;
+  // Daftar chapter terbaru-dulu (idx 0 = chapter terbaru):
+  // "Berikutnya" = nomor lebih tinggi = idx-1, "Sebelumnya" = idx+1
+  $('r-next-ch').disabled = _rChIdx <= 0;
+  $('r-prev-ch').disabled = _rChIdx >= n - 1;
+
+  // Sync floating nav
+  const rfnInfo = $('rfn-info');
+  const rfnNext = $('rfn-next');
+  const rfnPrev = $('rfn-prev');
+  if (rfnInfo) rfnInfo.textContent = label;
+  if (rfnNext) rfnNext.disabled = _rChIdx <= 0;
+  if (rfnPrev) rfnPrev.disabled = _rChIdx >= n - 1;
+}
+
+function goReaderChapter(delta) {
+  const newIdx = _rChIdx + delta;
+  if (newIdx < 0 || newIdx >= _curChapters.length) return;
+  if (delta < 0) markChapterDone(); // maju ke chapter berikutnya = chapter ini selesai
+  _rChIdx = newIdx;
+  const ch = _curChapters[_rChIdx];
+  openReader(ch.slug, _curTitle);
+}
+
+$('r-back').addEventListener('click', () => { if (_navPushed) history.back(); else navigate('detail'); });
+$('r-prev-ch').addEventListener('click', () => goReaderChapter(+1));
+$('r-next-ch').addEventListener('click', () => goReaderChapter(-1));
+
+/* ─── Tombol reload chapter: muat ulang tanpa kehilangan posisi baca ─── */
+$('r-reload').addEventListener('click', () => {
+  let slug = _curChapters[_rChIdx]?.slug;
+  if (!slug) {
+    const m = location.pathname.match(/^\/chapter\/([^/]+)$/);
+    slug = m?.[1];
+  }
+  if (!slug) { showToast('Chapter belum dimuat', 2000); return; }
+  // Catat halaman yang sedang dibaca (berdasar posisi scroll)
+  const pages = document.querySelectorAll('#reader-pages .r-page');
+  let idx = 0;
+  pages.forEach((p, i) => {
+    if (p.getBoundingClientRect().top <= 90) idx = i; // 90px = di bawah toolbar
+  });
+  showToast('Memuat ulang chapter...', 1500);
+  openReader(slug, _curTitle, { isReload: true, keepPageIdx: pages.length ? idx : null });
+});
+$('rs-dl')?.addEventListener('click', () => {
+  const ch = _curChapters[_rChIdx];
+  if (!ch?.slug) { showToast('Chapter belum dimuat', 2000); return; }
+  downloadChapter(
+    { slug: _curMangaSlug, title: _curTitle, img: _curImg },
+    { slug: ch.slug, title: ch.title },
+    null
+  );
+});
+
+/* ─── Kontrol kecerahan reader ─── */
+let _brightness = parseInt(localStorage.getItem('kz_brightness') || '100');
+function applyBrightness() {
+  document.querySelectorAll('#reader-pages img').forEach(img => {
+    img.style.filter = _brightness >= 100 ? '' : `brightness(${_brightness / 100})`;
+  });
+  const s = $('bright-slider'), v = $('bright-val');
+  if (s) s.value = _brightness;
+  if (v) v.textContent = _brightness + '%';
+}
+$('r-settings')?.addEventListener('click', e => {
+  e.stopPropagation();
+  setChlist(false);
+  $('reader-settings-pop')?.classList.toggle('hidden');
+});
+$('bright-slider')?.addEventListener('input', e => {
+  _brightness = parseInt(e.target.value);
+  try { localStorage.setItem('kz_brightness', String(_brightness)); } catch {}
+  applyBrightness();
+});
+
+/* ─── Mode hemat data: gambar dikompres via /api/img-low ─── */
+let _saver = localStorage.getItem('kz_saver') === '1';
+function saverUrl(src) {
+  if (!_saver || !src || src.startsWith('blob:') || src.startsWith('data:')) return src;
+  return `${PROXY}/api/img-low?url=${encodeURIComponent(src)}`;
+}
+function syncSaverToggle() {
+  const t = $('saver-toggle');
+  if (t) t.checked = _saver;
+}
+$('saver-toggle')?.addEventListener('change', e => {
+  _saver = e.target.checked;
+  try { localStorage.setItem('kz_saver', _saver ? '1' : '0'); } catch {}
+  showToast(_saver ? 'Mode hemat data AKTIF — gambar dimuat versi ringan' : 'Mode hemat data mati — kualitas penuh', 2200);
+});
+syncSaverToggle();
+document.addEventListener('click', e => {
+  if (!e.target.closest('#reader-settings-pop') && !e.target.closest('#r-settings')) {
+    $('reader-settings-pop')?.classList.add('hidden');
+  }
+});
+
+/* ─── Popup daftar chapter di reader ─── */
+function setChlist(open) {
+  $('chlist-pop')?.classList.toggle('hidden', !open);
+  // kunci scroll halaman belakang agar pull-to-refresh tidak ke-trigger
+  document.body.style.overflow = open ? 'hidden' : '';
+}
+function renderChListPop(filter = '') {
+  const wrap = $('chlist-items');
+  if (!wrap) return;
+  const q = filter.trim().toLowerCase();
+  const curSlug = _curChapters[_rChIdx]?.slug;
+  const items = _curChapters.filter(c => !q || (c.title || '').toLowerCase().includes(q));
+  wrap.innerHTML = items.map(c => `
+    <div class="chlist-item${c.slug === curSlug ? ' active' : ''}" data-ch="${esc(c.slug)}">
+      <span>${esc(c.title || 'Chapter')}${c.slug === curSlug ? ' ' + ic('arrowleft') : ''}</span>
+      <span class="chlist-date">${esc(c.date || '')}</span>
+    </div>`).join('') || `<div class="notif-empty">Tidak ketemu</div>`;
+  // scroll ke chapter aktif
+  const act = wrap.querySelector('.chlist-item.active');
+  if (act && !q) act.scrollIntoView({ block: 'center' });
+}
+$('r-chlist')?.addEventListener('click', e => {
+  e.stopPropagation();
+  const willOpen = $('chlist-pop')?.classList.contains('hidden');
+  if (willOpen) {
+    $('reader-settings-pop')?.classList.add('hidden');
+    const q = $('chlist-q');
+    if (q) q.value = '';
+    renderChListPop();
+  }
+  setChlist(willOpen);
+});
+$('chlist-q')?.addEventListener('input', e => renderChListPop(e.target.value));
+$('chlist-items')?.addEventListener('click', e => {
+  const it = e.target.closest('.chlist-item');
+  if (!it?.dataset.ch) return;
+  setChlist(false);
+  const idx = _curChapters.findIndex(c => c.slug === it.dataset.ch);
+  if (idx < 0 || idx === _rChIdx) return;
+  if (idx < _rChIdx) markChapterDone(); // maju = chapter ini selesai
+  _rChIdx = idx;
+  openReader(it.dataset.ch, _curTitle);
+});
+// tutup popup chapter saat klik di luar
+document.addEventListener('click', e => {
+  if (!e.target.closest('#chlist-pop') && !e.target.closest('#r-chlist')) {
+    setChlist(false);
+  }
+});
+
+/* ─── Auto-lanjut chapter berikutnya ─── */
+let _autoNext = localStorage.getItem('kz_autonext') === '1';
+let _autoNextTimer = null;
+let _autoNextObs = null;
+function updateAutoNextBtn() {
+  const t = $('autonext-toggle');
+  if (t) t.checked = _autoNext;
+}
+function setupAutoNext() {
+  if (_autoNextObs) { _autoNextObs.disconnect(); _autoNextObs = null; }
+  if (_autoNextTimer) { clearTimeout(_autoNextTimer); _autoNextTimer = null; }
+  if (!_autoNext) return;
+  if (_rChIdx <= 0) return; // sudah chapter terbaru, tidak ada berikutnya
+  const pages = document.querySelectorAll('#reader-pages .r-page');
+  const last = pages[pages.length - 1];
+  if (!last) return;
+  _autoNextObs = new IntersectionObserver(entries => {
+    if (entries[0].isIntersecting && !_autoNextTimer) {
+      _autoNextTimer = setTimeout(() => {
+        _autoNextTimer = null;
+        if (!_autoNext) return;
+        showToast('Lanjut ke chapter berikutnya...', 1500);
+        goReaderChapter(-1);
+      }, 1500);
+    } else if (!entries[0].isIntersecting && _autoNextTimer) {
+      clearTimeout(_autoNextTimer); _autoNextTimer = null;
+    }
+  }, { threshold: 0.7 });
+  _autoNextObs.observe(last);
+}
+$('autonext-toggle')?.addEventListener('change', e => {
+  _autoNext = e.target.checked;
+  try { localStorage.setItem('kz_autonext', _autoNext ? '1' : '0'); } catch {}
+  setupAutoNext();
+  showToast(_autoNext ? 'Auto-lanjut AKTIF' : 'Auto-lanjut mati', 1800);
+});
+syncSaverToggle();
+updateAutoNextBtn();
+
+// Retry a single failed reader page
+$('reader-pages').addEventListener('click', e => {
+  const errBox = e.target.closest('.r-page-err');
+  if (!errBox) return;
+  const src = errBox.dataset.retry;
+  errBox.innerHTML = `<img src="${esc(src)}" alt="Halaman">`;
+  const img = errBox.querySelector('img');
+  img.addEventListener('error', () => {
+    errBox.innerHTML = `<div class="r-page-err" data-retry="${esc(src)}">${ic('alert')} Gagal memuat halaman ini. <span class="r-retry" role="button">Coba lagi</span></div>`;
+  });
+});
+
+let _rFitWide = false;
+$('rs-fit')?.addEventListener('click', () => {
+  _rFitWide = !_rFitWide;
+  $('reader-pages').classList.toggle('wide', _rFitWide);
+  $('rs-fit').classList.toggle('active', _rFitWide);
+  $('rs-fit').textContent = _rFitWide ? '⇔ Kompak' : '⇔ Lebar';
+});
+
+/* ─────────────────────────────────────────────────────
+   READER FLOATING NAV — auto-hide on scroll, tap to show
+───────────────────────────────────────────────────── */
+(function () {
+  const floatnav = $('reader-floatnav');
+  if (!floatnav) return;
+
+  let _rfnHideTimer = null;
+  let _rfnLastY = 0;
+  let _rfnHidden = false;
+
+  function rfnShow() {
+    clearTimeout(_rfnHideTimer);
+    floatnav.classList.remove('rfn-hidden');
+    _rfnHidden = false;
+    // Auto-hide lagi setelah 3 detik tanpa interaksi
+    _rfnHideTimer = setTimeout(rfnHide, 3000);
+  }
+
+  function rfnHide() {
+    clearTimeout(_rfnHideTimer);
+    floatnav.classList.add('rfn-hidden');
+    _rfnHidden = true;
+  }
+
+  // Sembunyikan saat scroll, tampilkan kembali saat scroll berhenti sebentar
+  window.addEventListener('scroll', () => {
+    if (curPg !== 'reader') return;
+    const y = window.scrollY;
+    const dy = y - _rfnLastY;
+    _rfnLastY = y;
+    // Langsung sembunyikan saat user mulai scroll ke bawah
+    if (dy > 4) {
+      clearTimeout(_rfnHideTimer);
+      if (!_rfnHidden) rfnHide();
+    } else if (dy < -4) {
+      // Scroll ke atas → tampilkan
+      rfnShow();
+    }
+  }, { passive: true });
+
+  // Tap / klik mana saja di layar (di luar floatnav) → tampilkan
+  document.addEventListener('click', e => {
+    if (curPg !== 'reader') return;
+    if (floatnav.contains(e.target)) return; // klik di floatnav sendiri, jangan reset
+    rfnShow();
+  }, true);
+
+  // Touch tap di layar → tampilkan
+  document.addEventListener('touchend', e => {
+    if (curPg !== 'reader') return;
+    if (floatnav.contains(e.target)) return;
+    rfnShow();
+  }, { passive: true });
+
+  // Hover di atas floatnav → tahan tampil
+  floatnav.addEventListener('mouseenter', () => clearTimeout(_rfnHideTimer));
+  floatnav.addEventListener('mouseleave', () => {
+    if (curPg === 'reader') _rfnHideTimer = setTimeout(rfnHide, 2000);
+  });
+
+  // Floating nav buttons
+  $('rfn-home')?.addEventListener('click', () => navigate('home'));
+  $('rfn-prev')?.addEventListener('click', () => { goReaderChapter(+1); rfnShow(); });
+  $('rfn-next')?.addEventListener('click', () => { goReaderChapter(-1); rfnShow(); });
+
+  // Expose show untuk dipanggil saat reader dibuka
+  window._rfnShow = rfnShow;
+  window._rfnHide = rfnHide;
+})();
+
+/* ─────────────────────────────────────────────────────
+   SEARCH
+───────────────────────────────────────────────────── */
+let _st = null;
+
+$('q').addEventListener('input', () => {
+  clearTimeout(_st);
+  const v = $('q').value.trim();
+  if (v.length < 2) { $('search-drop').classList.remove('open'); return; }
+  _st = setTimeout(() => doSearch(v), 450);
+});
+
+$('q').addEventListener('focus', () => {
+  if ($('q').value.trim().length >= 2) $('search-drop').classList.add('open');
+});
+
+document.addEventListener('click', e => {
+  if (!e.target.closest('.nav-search')) $('search-drop').classList.remove('open');
+});
+
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+    e.preventDefault(); $('q').focus(); $('q').select();
+  }
+  if (e.key === 'Escape') {
+    $('search-drop').classList.remove('open');
+    $('q').blur();
+  }
+});
+
+async function doSearch(q) {
+  const dd = $('search-drop');
+  dd.innerHTML = `<div style="padding:.85rem;text-align:center">
+    <div class="spin" style="width:22px;height:22px;margin:0 auto"></div></div>`;
+  dd.classList.add('open');
+
+  const d = await api(`${PROXY}/api/search?q=${encodeURIComponent(q)}`);
+  if (!d) {
+    dd.innerHTML = `<div style="padding:.85rem;text-align:center;font-size:.8rem;color:#555">Pencarian gagal. Coba lagi.</div>`;
+    return;
+  }
+  if (!d.items?.length) {
+    dd.innerHTML = `<div style="padding:.85rem;text-align:center;font-size:.8rem;color:#555">Tidak ditemukan</div>`;
+    return;
+  }
+  dd.innerHTML = d.items.map(m => `
+    <div class="sd-row" data-slug="${esc(m.slug)}">
+      ${m.img ? `<img class="sd-img" src="${esc(m.img)}" alt="${esc(m.title)}">` : '<div class="sd-img"></div>'}
+      <div style="flex:1;min-width:0">
+        <div class="sd-name">${esc(m.title)}</div>
+        <div class="sd-sub">${esc(m.type || '')}</div>
+      </div>
+      ${m.score ? `<div class="sd-sc">${ic('star')} ${esc(m.score)}</div>` : ''}
+    </div>`).join('');
+
+  dd.querySelectorAll('.sd-row').forEach(row => row.addEventListener('click', () => {
+    dd.classList.remove('open');
+    $('q').value = '';
+    openDetail(row.dataset.slug);
+  }));
+}
+
+/* ─────────────────────────────────────────────────────
+   NAVIGATION & PAGES
+───────────────────────────────────────────────────── */
+const PAGE_CONTENT = {
+  'disclaimer': {
+    title: 'Disclaimer',
+    html: `<p>Selamat datang di KomikZone. Dengan mengakses dan menggunakan situs ini, Anda dianggap telah membaca, memahami, dan menyetujui seluruh ketentuan di bawah ini.</p>
+<p>Semua komik yang tersedia di KomikZone merupakan <b>preview atau cuplikan</b> dari karya aslinya. Karena proses penerjemahan dilakukan oleh tim sukarela, kemungkinan terdapat kesalahan tata bahasa, penulisan nama tokoh, dan penyimpangan alur cerita. Kami selalu berusaha meningkatkan kualitas terjemahan dari waktu ke waktu. Untuk menikmati versi asli dan terbaik, <b>silakan beli komik resminya</b> jika sudah tersedia di kota atau toko online favorit Anda.</p>
+<p>KomikZone <b>tidak menyimpan, tidak meng-host, dan tidak mengunggah</b> berkas komik ke server milik kami sendiri. Seluruh gambar dan isi chapter diambil dari sumber pihak ketiga di luar kendali kami. Kami hanya menyediakan tautan dan antarmuka pembaca agar pengalaman membaca lebih cepat dan nyaman.</p>
+<p>Semua merek dagang, logo, karakter, dan hak cipta yang muncul di situs ini adalah milik pemiliknya masing-masing. KomikZone tidak mengklaim kepemilikan atas karya tersebut.</p>
+<p>Jika Anda adalah pemilik hak cipta atau perwakilan resmi yang merasa konten tertentu melanggar hak Anda, silakan kirim permohonan <b>takedown</b> melalui email kami. Kami akan menindaklanjuti dan menghapus konten yang dimaksud secepat mungkin setelah verifikasi.</p>
+<p>KomikZone <b>tidak bertanggung jawab</b> atas segala kerugian, kesalahan, atau dampak yang timbul dari penggunaan situs ini, termasuk ketersediaan layanan yang sewaktu-waktu dapat berubah tanpa pemberitahuan terlebih dahulu.</p>`
+  },
+  'privacy': {
+    title: 'Privacy Policy',
+    html: `<p>Privasi Anda penting bagi kami. Kebijakan ini menjelaskan bagaimana KomikZone menangani data Anda saat mengunjungi dan menggunakan situs kami.</p>
+<p><b>Data yang tidak kami kumpulkan:</b> KomikZone tidak mewajibkan pendaftaran atau login. Kami tidak mengumpulkan nama, alamat, nomor telepon, atau data identitas pribadi lainnya.</p>
+<p><b>Data yang tersimpan di perangkat Anda:</b> Fitur seperti "Terakhir Dibaca", daftar Library Favorit, preferensi tampilan, dan riwayat chapter disimpan sepenuhnya di perangkat Anda menggunakan <i>Local Storage</i> browser. Data ini <b>tidak pernah dikirimkan ke server kami</b> dan akan hilang jika Anda menghapus data browser atau cache perangkat.</p>
+<p><b>Analitik dan iklan pihak ketiga:</b> Untuk mengembangkan dan memelihara layanan, kami menggunakan layanan analitik serta mitra periklanan pihak ketiga. Pihak-pihak ini dapat menggunakan cookie untuk menganalisis trafik dan menampilkan iklan yang relevan. Penggunaan cookie tersebut diatur oleh kebijakan privasi masing-masing penyedia.</p>
+<p><b>Komentar:</b> Kolom komentar pada halaman chapter ditenagai oleh penyedia komentar pihak ketiga. Jika Anda meninggalkan komentar, data yang Anda masukkan dikelola oleh penyedia tersebut sesuai kebijakannya sendiri.</p>
+<p><b>Perubahan kebijakan:</b> Kebijakan privasi ini dapat diperbarui sewaktu-waktu mengikuti perkembangan situs. Perubahan akan berlaku sejak dipublikasikan di halaman ini, jadi kami menyarankan Anda meninjau halaman ini secara berkala.</p>
+<p>Jika Anda memiliki pertanyaan terkait privasi, hubungi kami melalui email: <a href="mailto:dknimelol@gmail.com">dknimelol@gmail.com</a>.</p>`
+  },
+  'about': {
+    title: 'About KomikZone',
+    html: `<p><b>KomikZone</b> adalah platform baca komik online gratis yang menyediakan ribuan judul <b>Manga</b> (Jepang), <b>Manhwa</b> (Korea), dan <b>Manhua</b> (Tiongkok) dalam terjemahan bahasa Indonesia. Kami hadir untuk para pecinta komik tanpa harus repot mencari sumber bacaan yang aman dan nyaman.</p>
+<p>Dibangun dengan antarmuka modern dan ringan, KomikZone dirancang agar dapat diakses dengan cepat bahkan pada koneksi internet yang terbatas. Situs kami mendukung <b>PWA</b> sehingga dapat dipasang langsung di layar utama perangkat Anda layaknya aplikasi native, tanpa perlu membuka browser terlebih dahulu.</p>
+<p>Beberapa hal yang kami usung: pembaruan chapter setiap hari, katalog komik yang terus bertambah, halaman pembaca yang nyaman dengan mode lebar yang dapat disesuaikan, serta sistem bookmark untuk menyimpan komik favorit Anda.</p>
+<p>Kami berkomitmen menjaga pengalaman membaca tetap <b>bebas dari pop-up iklan yang berlebihan</b>. Kami percaya membaca komik seharusnya menyenangkan, bukan penuh gangguan.</p>
+<p>KomikZone dibuat dan dikelola oleh <b>Didi Purnomo</b> — Mahasiswa Informatika, UIN K.H. Abdurrahman Wahid Pekalongan. Setiap masukan, laporan bug, dan dukungan dari Anda sangat berarti bagi kelangsungan situs ini. Mari bersama-sama memajukan komunitas pembaca komik di Indonesia!</p>`
+  },
+  'kontak': {
+    title: 'Kontak Kami',
+    html: `<p>Kami selalu senang mendengar dari Anda. Jangan ragu menghubungi kami untuk pertanyaan, saran, maupun hal lainnya. Berikut beberapa keperluan yang biasa kami terima:</p>
+<ul>
+<li><b>Pertanyaan umum &amp; bantuan</b> — cara membaca, masalah pada situs, atau permintaan fitur baru.</li>
+<li><b>Laporan bug</b> — beri tahu kami jika ada halaman yang tidak muncul, gambar rusak, atau fitur yang error. Semakin detail penjelasannya, semakin cepat kami memperbaikinya.</li>
+<li><b>Permintaan komik</b> — usulkan judul manga, manhwa, atau manhua yang ingin Anda baca bahasa Indonesianya.</li>
+<li><b>Permohonan takedown hak cipta</b> — lampirkan bukti kepemilikan agar proses verifikasi berjalan cepat.</li>
+</ul>
+<p><b>Email:</b> <a href="mailto:dknimelol@gmail.com">dknimelol@gmail.com</a></p>
+<p>Tim kami akan berusaha merespons setiap pesan dalam waktu <b>2×24 jam</b> pada hari kerja. Untuk laporan bug, mohon sertakan judul komik, nama chapter, serta jenis perangkat dan browser yang Anda gunakan.</p>
+<p>Terima kasih telah menjadi bagian dari KomikZone. Dukungan Anda membuat situs ini terus berkembang. ${ic('coffee')}</p>`
+  }
+};
+
+function showPage(id) {
+  const data = PAGE_CONTENT[id];
+  if (!data) return;
+  const t = $('text-page-title');
+  const c = $('text-page-content');
+  if (t) t.textContent = data.title;
+  if (c) c.innerHTML = data.html;
+  setUrl(`/p/${id}`, data.title);
+  navigate('page');
+}
+
+function navigate(name) {
+  if (name === curPg && name !== 'detail' && name !== 'reader' && name !== 'genreview' && name !== 'page') return;
+  // pastikan tidak ada popup yang mengunci scroll tertinggal terbuka
+  document.body.style.overflow = '';
+  $$('.pg').forEach(p => p.classList.remove('active'));
+  $(`pg-${name}`)?.classList.add('active');
+
+  const reading = name === 'reader';
+  const bnav = document.querySelector('.bnav');
+  if (bnav) bnav.style.display = reading ? 'none' : '';
+  document.querySelector('.navbar').style.display = reading ? 'none' : '';
+  $('main').style.paddingTop = reading ? '0' : '';
+
+  // Toggle floating nav visibility (body class drives CSS display)
+  document.body.classList.toggle('in-reader', reading);
+  if (reading) {
+    // Tampilkan floating nav saat masuk reader, lalu auto-hide setelah 3 detik
+    window._rfnShow?.();
+  } else {
+    window._rfnHide?.();
+  }
+
+  $$('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === name));
+  curPg = name;
+  window.scrollTo({ top: 0 });
+  $('mmenu')?.classList.remove('open');
+
+  // Refresh "Terakhir Dibaca" setiap kali kembali ke home (history tersimpan saat baca)
+  if (name === 'home') renderHistory();
+
+  if (name === 'explore' && !$('exp-grid').children.length) loadExplore(1);
+  if (name === 'top' && !$('top-grid').children.length) loadTop(1);
+  if (name === 'schedule' && !$('sch-grid').children.length) loadSchedule();
+  if (name === 'allseries' && !$('all-grid').children.length) loadAllSeries(1);
+  if (name === 'genre' && !$('genre-grid').children.length) buildGenreTiles();
+  if (name === 'library') renderLibrary();
+
+  // URL + judul tab untuk halaman utama (detail/reader/genre diatur sendiri)
+  if (PAGE_PATHS[name]) setUrl(PAGE_PATHS[name].path, PAGE_PATHS[name].title);
+}
+
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-nav]');
+  if (!a) return;
+  e.preventDefault();
+  navigate(a.dataset.nav);
+});
+
+$('hamburger').addEventListener('click', () => { $('mmenu').classList.toggle('open'); });
+
+$('notice-close').addEventListener('click', () => { $('notice-bar').classList.add('gone'); });
+
+const isMobile = () => window.innerWidth <= 768;
+
+window.addEventListener('scroll', () => {
+  $('navbar').classList.toggle('solid', scrollY > 40);
+  if (isMobile()) {
+    $('btt').classList.toggle('show', scrollY > 300);
+  } else {
+    $('btt').classList.remove('show');
+  }
+  readerAutoNext();
+});
+$('btt').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+
+/* ─────────────────────────────────────────────────────
+   TRAKTEER POPUP
+───────────────────────────────────────────────────── */
+function showTrakteerPopup() {
+  const popup = $('trakteer-popup');
+  if (popup) {
+    popup.classList.add('show');
+    let timeLeft = 5;
+    const closeBtn = $('popup-close');
+    if (closeBtn) closeBtn.textContent = `Tutup (${timeLeft})`;
+    
+    const timer = setInterval(() => {
+      timeLeft--;
+      if (closeBtn) closeBtn.textContent = `Tutup (${timeLeft})`;
+      if (timeLeft <= 0) {
+        clearInterval(timer);
+        popup.classList.remove('show');
+      }
+    }, 1000);
+    
+    popup.dataset.timer = timer;
+  }
+}
+
+function initPopup() {
+  const popup = $('trakteer-popup');
+  if (!popup) return;
+
+  const KEY = 'kz_popup_last';
+  const DAY = 24 * 60 * 60 * 1000;
+  let last = 0;
+  try { last = +(localStorage.getItem(KEY) || 0); } catch {}
+  if (Date.now() - last < DAY) return;
+
+  setTimeout(() => {
+    showTrakteerPopup();
+    try { localStorage.setItem(KEY, String(Date.now())); } catch {}
+  }, 3000);
+
+  const hide = () => {
+    popup.classList.remove('show');
+    if (popup.dataset.timer) {
+      clearInterval(popup.dataset.timer);
+      delete popup.dataset.timer;
+    }
+  };
+  $('popup-close')?.addEventListener('click', hide);
+  $('popup-btn')?.addEventListener('click', hide);
+  popup.addEventListener('click', e => { if (e.target === popup) hide(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
+}
+
+/* ─────────────────────────────────────────────────────
+   DOWNLOAD OFFLINE (IndexedDB)
+   Simpan gambar chapter sebagai blob agar bisa dibaca tanpa internet.
+───────────────────────────────────────────────────── */
+function idbReq(req) {
+  return new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error); });
+}
+
+const DL = {
+  _dbp: null,
+  open() {
+    if (!this._dbp) {
+      this._dbp = new Promise((resolve, reject) => {
+        const req = indexedDB.open('komikzone-offline', 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'chapterSlug' });
+          if (!db.objectStoreNames.contains('pages')) db.createObjectStore('pages', { keyPath: 'id' });
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    return this._dbp;
+  },
+  async _tx(store, mode) {
+    const db = await this.open();
+    return db.transaction(store, mode);
+  },
+  async isDownloaded(chSlug) {
+    try {
+      const tx = await this._tx('meta', 'readonly');
+      return !!(await idbReq(tx.objectStore('meta').get(chSlug)));
+    } catch { return false; }
+  },
+  async saveChapter(meta, blobs) {
+    const tx1 = await this._tx('meta', 'readwrite');
+    tx1.objectStore('meta').put(meta);
+    await new Promise((res, rej) => { tx1.oncomplete = res; tx1.onerror = () => rej(tx1.error); });
+    const tx2 = await this._tx('pages', 'readwrite');
+    const st = tx2.objectStore('pages');
+    blobs.forEach((blob, i) => st.put({ id: `${meta.chapterSlug}#${i}`, chapterSlug: meta.chapterSlug, idx: i, blob }));
+    await new Promise((res, rej) => { tx2.oncomplete = res; tx2.onerror = () => rej(tx2.error); });
+  },
+  async getMeta(chSlug) {
+    try {
+      const tx = await this._tx('meta', 'readonly');
+      return await idbReq(tx.objectStore('meta').get(chSlug));
+    } catch { return null; }
+  },
+  async getPages(chSlug, count) {
+    const tx = await this._tx('pages', 'readonly');
+    const st = tx.objectStore('pages');
+    const out = [];
+    for (let i = 0; i < count; i++) out.push(await idbReq(st.get(`${chSlug}#${i}`)));
+    return out;
+  },
+  async list() {
+    try {
+      const tx = await this._tx('meta', 'readonly');
+      return await idbReq(tx.objectStore('meta').getAll());
+    } catch { return []; }
+  },
+  async remove(chSlug) {
+    const tx1 = await this._tx('meta', 'readwrite');
+    tx1.objectStore('meta').delete(chSlug);
+    await new Promise((res, rej) => { tx1.oncomplete = res; tx1.onerror = () => rej(tx1.error); });
+    const tx2 = await this._tx('pages', 'readwrite');
+    const st = tx2.objectStore('pages');
+    const keys = await idbReq(st.getAllKeys());
+    keys.filter(k => String(k).startsWith(chSlug + '#')).forEach(k => st.delete(k));
+    await new Promise((res, rej) => { tx2.oncomplete = res; tx2.onerror = () => rej(tx2.error); });
+  },
+  async clear() {
+    for (const s of ['meta', 'pages']) {
+      const tx = await this._tx(s, 'readwrite');
+      tx.objectStore(s).clear();
+      await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = () => rej(tx.error); });
+    }
+  }
+};
+
+function fmtSize(b) {
+  if (!b) return '0 B';
+  const u = ['B', 'KB', 'MB', 'GB'];
+  let i = 0;
+  while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
+  return `${b.toFixed(b >= 10 || i === 0 ? 0 : 1)} ${u[i]}`;
+}
+
+// Ambil gambar chapter dari IndexedDB → object URLs (null jika tidak lengkap)
+async function getOfflineImages(chSlug) {
+  try {
+    const meta = await DL.getMeta(chSlug);
+    if (!meta) return null;
+    const pages = await DL.getPages(chSlug, meta.pageCount);
+    if (pages.length !== meta.pageCount || pages.some(p => !p?.blob)) return null;
+    return pages.map(p => URL.createObjectURL(p.blob));
+  } catch { return null; }
+}
+
+const _dlBusy = new Set();
+
+async function downloadChapter(manga, ch, btn) {
+  if (!manga || !ch?.slug) return;
+  if (_dlBusy.has(ch.slug)) return;
+  if (await DL.isDownloaded(ch.slug)) { showToast('Chapter ini sudah tersimpan offline', 2000); return; }
+  _dlBusy.add(ch.slug);
+  const setBtn = (html, cls) => { if (btn) { btn.innerHTML = html; btn.className = 'ch-dl-btn ' + (cls || ''); } };
+  try {
+    setBtn(ic('loader', 'spin') + ' 0%', 'busy');
+    const d = await api(`${PROXY}/api/chapter?slug=${encodeURIComponent(ch.slug)}`, 60000);
+    const imgs = d?.images || [];
+    if (!imgs.length) throw new Error('gambar tidak ditemukan');
+    const blobs = [];
+    let done = 0, size = 0;
+    const fetchOne = async (src) => {
+      const ep = _saver ? 'img-low' : 'img';
+      const r = await fetch(`${PROXY}/api/${ep}?url=${encodeURIComponent(src)}`, { signal: AbortSignal.timeout(60000) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const b = await r.blob();
+      size += b.size; done++;
+      setBtn(`${ic('loader', 'spin')} ${Math.round(done / imgs.length * 100)}%`, 'busy');
+      return b;
+    };
+    for (let i = 0; i < imgs.length; i += 3) {
+      blobs.push(...await Promise.all(imgs.slice(i, i + 3).map(fetchOne)));
+    }
+    await DL.saveChapter({
+      chapterSlug: ch.slug,
+      mangaSlug: manga.slug, mangaTitle: manga.title, mangaImg: manga.img,
+      chapterTitle: ch.title || 'Chapter',
+      pageCount: blobs.length, size,
+      downloadedAt: Date.now()
+    }, blobs);
+    setBtn(ic('check'), 'done');
+    showToast(`${ch.title || 'Chapter'} tersimpan — bisa dibaca offline`, 2500);
+    updateOffCount();
+  } catch (e) {
+    console.warn('download err:', e.message);
+    setBtn(ic('download'), '');
+    showToast('Download gagal: ' + e.message, 3000);
+  } finally {
+    _dlBusy.delete(ch.slug);
+  }
+}
+
+// Intercept klik tombol download (capture phase, sebelum handler ch-item)
+document.addEventListener('click', async e => {
+  const btn = e.target.closest('[data-dl]');
+  if (!btn) return;
+  e.stopPropagation();
+  e.preventDefault();
+  const item = btn.closest('.ch-item');
+  const chSlug = btn.dataset.dl;
+  const chTitle = item?.querySelector('.ch-num')?.textContent?.trim() || 'Chapter';
+  // manga info dari context halaman detail
+  const manga = { slug: _curMangaSlug, title: _curTitle, img: _curImg };
+  // tandai tombol sudah-didownload saat render berikutnya
+  downloadChapter(manga, { slug: chSlug, title: chTitle }, btn);
+}, true);
+
+// Tandai tombol download→check untuk chapter yang sudah didownload (dipanggil setelah chapter list dirender)
+async function markDownloadedButtons() {
+  const btns = document.querySelectorAll('[data-dl]');
+  if (!btns.length) return;
+  for (const b of btns) {
+    if (b.classList.contains('done') || _dlBusy.has(b.dataset.dl)) continue;
+    if (await DL.isDownloaded(b.dataset.dl)) { b.innerHTML = ic('check'); b.classList.add('done'); }
+  }
+}
+
+/* ─── Panel Offline di Library ─── */
+async function updateOffCount() {
+  const el = $('lib-off-count');
+  if (!el) return;
+  const n = (await DL.list()).length;
+  el.textContent = n ? `(${n})` : '';
+}
+
+async function renderOffline() {
+  const list = $('offline-list');
+  if (!list) return;
+  const metas = (await DL.list()).sort((a, b) => b.downloadedAt - a.downloadedAt);
+  if (!metas.length) {
+    list.innerHTML = `<div class="empty-box" style="padding:3rem 1rem"><div class="ei">${ic('download')}</div><div class="et">Belum ada download</div><div class="es">Buka komik → daftar chapter → tekan ikon unduh untuk simpan dan baca offline.</div></div>`;
+  } else {
+    list.innerHTML = metas.map(m => `
+      <div class="off-item" data-ch="${esc(m.chapterSlug)}" data-title="${esc(m.mangaTitle)}">
+        <img src="${esc(m.mangaImg || '')}" loading="lazy" onerror="this.style.display='none'">
+        <div class="oi-body">
+          <div class="oi-title">${esc(m.mangaTitle)}</div>
+          <div class="oi-sub">${esc(m.chapterTitle)} • ${m.pageCount} hlm • ${fmtSize(m.size)}</div>
+        </div>
+        <button class="off-del" data-del="${esc(m.chapterSlug)}" title="Hapus download">${ic('trash')}</button>
+      </div>`).join('');
+  }
+  const size = metas.reduce((a, m) => a + (m.size || 0), 0);
+  $('off-size').innerHTML = ic('package') + ` ${metas.length} chapter • ${fmtSize(size)} tersimpan di perangkat ini`;
+}
+
+$$('#lib-tabs .lib-tab').forEach(t => t.addEventListener('click', () => {
+  $$('#lib-tabs .lib-tab').forEach(x => x.classList.remove('active'));
+  t.classList.add('active');
+  const isOff = t.dataset.ltab === 'offline';
+  $('library-grid').classList.toggle('hidden', isOff);
+  $('offline-panel').classList.toggle('hidden', !isOff);
+  if (isOff) renderOffline();
+}));
+
+$('offline-list')?.addEventListener('click', async e => {
+  const del = e.target.closest('[data-del]');
+  if (del) {
+    e.stopPropagation();
+    if (!confirm('Hapus chapter ini dari penyimpanan offline?')) return;
+    await DL.remove(del.dataset.del);
+    renderOffline(); updateOffCount();
+    showToast('Download dihapus', 2000);
+    return;
+  }
+  const item = e.target.closest('.off-item');
+  if (item?.dataset.ch) openReader(item.dataset.ch, item.dataset.title || '');
+});
+
+$('off-clear-all')?.addEventListener('click', async () => {
+  if (!confirm('Hapus SEMUA chapter yang didownload?')) return;
+  await DL.clear();
+  renderOffline(); updateOffCount();
+  showToast('Semua download dihapus', 2000);
+});
+
+/* ─────────────────────────────────────────────────────
+   NOTIFIKASI UPDATE BOOKMARK
+   Cek chapter terbaru tiap komik di library; tampilkan bel notif
+   jika ada chapter baru sejak terakhir dilihat.
+───────────────────────────────────────────────────── */
+const getBmsGlobal = () => { try { return JSON.parse(localStorage.getItem('kz_bookmarks')) || []; } catch { return []; } };
+const getNotifSeen = () => { try { return JSON.parse(localStorage.getItem('kz_notif_seen')) || {}; } catch { return {}; } };
+const setNotifSeen = (o) => { try { localStorage.setItem('kz_notif_seen', JSON.stringify(o)); } catch {} };
+
+let notifUpdates = [];
+
+function renderNotifBadge() {
+  const badge = $('notif-badge');
+  if (!badge) return;
+  const n = notifUpdates.length;
+  badge.hidden = n === 0;
+  badge.textContent = n > 99 ? '99+' : n;
+}
+
+function renderNotifList() {
+  const list = $('notif-list');
+  if (!list) return;
+  if (!notifUpdates.length) {
+    const bms = getBmsGlobal();
+    list.innerHTML = `<div class="notif-empty">${bms.length ? ic('sparkles') + ' Semua update sudah dibaca!' : ic('bookmark') + ' Bookmark komik favoritmu,<br>notifikasi update akan muncul di sini.'}</div>`;
+    return;
+  }
+  list.innerHTML = notifUpdates.map(u => `
+    <div class="notif-item" data-slug="${esc(u.slug)}">
+      <img src="${esc(u.img)}" alt="" loading="lazy" onerror="this.style.display='none'">
+      <div class="ni-body">
+        <div class="ni-title">${esc(u.title)}</div>
+        <div class="ni-ch">${ic('book')} ${esc(u.chTitle)} baru!</div>
+        <div class="ni-time">${esc(u.date || '')}</div>
+      </div>
+    </div>`).join('');
+}
+
+async function checkNotif() {
+  const bms = getBmsGlobal();
+  if (!bms.length) { notifUpdates = []; renderNotifBadge(); renderNotifList(); return; }
+  const seen = getNotifSeen();
+  const firstRun = !localStorage.getItem('kz_notif_init');
+  const newSeen = { ...seen };
+  let seenChanged = false;
+  try {
+    const slugs = bms.map(b => b.slug).join(',');
+    const r = await fetch(`${PROXY}/api/notif-check?slugs=${encodeURIComponent(slugs)}&_t=${Date.now()}`, { signal: AbortSignal.timeout(30000) });
+    if (!r.ok) return;
+    const d = await r.json();
+    const updates = [];
+    for (const item of (d.items || [])) {
+      if (!item.chSlug) continue;
+      const bm = bms.find(b => b.slug === item.slug);
+      if (!bm) continue;
+      if (firstRun || seen[item.slug] === undefined) {
+        // inisialisasi / bookmark baru: anggap sudah dilihat, jangan notif
+        if (newSeen[item.slug] !== item.chSlug) { newSeen[item.slug] = item.chSlug; seenChanged = true; }
+      } else if (seen[item.slug] !== item.chSlug) {
+        updates.push({ slug: item.slug, title: bm.title, img: bm.img, chTitle: item.chTitle, chSlug: item.chSlug, date: item.date });
+      }
+    }
+    if (firstRun) { try { localStorage.setItem('kz_notif_init', '1'); } catch {} seenChanged = true; }
+    if (seenChanged) setNotifSeen(newSeen);
+    notifUpdates = updates;
+  } catch (e) {
+    console.warn('checkNotif err:', e.message);
+  }
+  renderNotifBadge();
+  renderNotifList();
+}
+
+document.addEventListener('click', e => {
+  const item = e.target.closest('.notif-item');
+  if (item) {
+    const slug = item.dataset.slug;
+    const u = notifUpdates.find(x => x.slug === slug);
+    if (u) {
+      const seen = getNotifSeen();
+      seen[slug] = u.chSlug;
+      setNotifSeen(seen);
+    }
+    notifUpdates = notifUpdates.filter(x => x.slug !== slug);
+    renderNotifBadge(); renderNotifList();
+    $('notif-drop')?.classList.remove('open');
+    openDetail(slug);
+    return;
+  }
+  if (e.target.closest('#notif-bell')) {
+    $('notif-drop')?.classList.toggle('open');
+  } else if (!e.target.closest('#notif-wrap')) {
+    $('notif-drop')?.classList.remove('open');
+  }
+});
+
+$('notif-clear')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const seen = getNotifSeen();
+  notifUpdates.forEach(u => { seen[u.slug] = u.chSlug; });
+  setNotifSeen(seen);
+  notifUpdates = [];
+  renderNotifBadge(); renderNotifList();
+});
+
+// cek saat load + tiap 5 menit + saat tab kembali aktif
+setInterval(checkNotif, 5 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkNotif(); });
+
+/* ─────────────────────────────────────────────────────
+   INIT
+───────────────────────────────────────────────────── */
+(async () => {
+  initPopup();
+  // Restore halaman dari URL (direct load / back dari Google / share link)
+  routeFromPath();
+  try {
+    await loadHome();
+  } catch (err) {
+    console.error('Init error:', err);
+    showToast('Gagal memuat data. Coba refresh halaman.');
+  }
+  // cek notifikasi update bookmark (tidak blocking)
+  checkNotif();
+})();
+
+/* =====================================================
+   PWA & INSTALL PROMPT LOGIC
+   ===================================================== */
+
+let deferredPrompt;
+const pwaPrompt = document.getElementById('pwa-prompt');
+const btnInstall = document.getElementById('pwa-install');
+const btnCancel = document.getElementById('pwa-cancel');
+
+// Detect iOS Safari
+const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches
+  || ('standalone' in navigator && navigator.standalone);
+
+// ── Android / Desktop Chrome ─────────────────────────────────
+// beforeinstallprompt fires when Chrome deems the app installable.
+// We prevent the default mini-infobar and show our own banner instead.
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+
+  // Only show if not already installed and not dismissed
+  if (pwaPrompt && !isStandalone() && !sessionStorage.getItem('kz_pwa_dismissed')) {
+    setTimeout(() => pwaPrompt.classList.add('show'), 1500);
+  }
+});
+
+// ── iOS fallback (Safari doesn't fire beforeinstallprompt) ────
+if (isIos() && !isStandalone()) {
+  if (pwaPrompt && !sessionStorage.getItem('kz_pwa_dismissed')) {
+    setTimeout(() => pwaPrompt.classList.add('show'), 1500);
+  }
+}
+
+if (btnInstall) {
+  btnInstall.addEventListener('click', async () => {
+    if (isIos()) {
+      // Show iOS instruction
+      const textDiv = pwaPrompt.querySelector('.pwa-text');
+      if (textDiv) {
+        textDiv.innerHTML = '<h4>Cara Install di iOS</h4><p>Tekan <b>Share</b> ' + ic('upload') + ' lalu pilih <b>"Add to Home Screen"</b> ' + ic('plus') + '</p>';
+      }
+      btnInstall.style.display = 'none';
+      btnCancel.textContent = 'Tutup';
+      return;
+    }
+
+    // Android / Desktop: trigger native Chrome install dialog
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    if (outcome === 'accepted') {
+      pwaPrompt.classList.remove('show');
+    }
+  });
+}
+
+if (btnCancel) {
+  btnCancel.addEventListener('click', () => {
+    pwaPrompt.classList.remove('show');
+    sessionStorage.setItem('kz_pwa_dismissed', '1');
+  });
+}
+
+// Hide prompt if app is already installed
+window.addEventListener('appinstalled', () => {
+  if (pwaPrompt) pwaPrompt.classList.remove('show');
+  deferredPrompt = null;
+});
+
+/* ─────────────────────────────────────────────────────
+   ONLINE USER COUNTER — SSE realtime
+───────────────────────────────────────────────────── */
+(function initOnlineCounter() {
+  const navCount = document.getElementById('online-count');
+  const footerCount = document.getElementById('footer-online-count');
+  const mmenuCount = document.getElementById('mmenu-online-count');
+
+  let _currentCount = null;
+  let _animFrame = null;
+
+  function updateText(n) {
+    const text = n.toLocaleString('id-ID');
+    if (navCount) navCount.textContent = text;
+    if (footerCount) footerCount.textContent = text;
+    if (mmenuCount) mmenuCount.textContent = text;
+  }
+
+  function animateCount(target) {
+    if (typeof target !== 'number' || isNaN(target)) return;
+    if (_currentCount === null) {
+      _currentCount = target;
+      updateText(target);
+      return;
+    }
+    const start = _currentCount;
+    const diff = target - start;
+    if (diff === 0) return;
+
+    if (_animFrame) cancelAnimationFrame(_animFrame);
+
+    const duration = 600;
+    const startTime = performance.now();
+
+    function step(now) {
+      const elapsed = now - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      // easeOutCubic
+      const ease = 1 - Math.pow(1 - progress, 3);
+      const val = Math.round(start + diff * ease);
+      updateText(val);
+
+      if (progress < 1) {
+        _animFrame = requestAnimationFrame(step);
+      } else {
+        _currentCount = target;
+        updateText(target);
+        _animFrame = null;
+      }
+    }
+
+    _animFrame = requestAnimationFrame(step);
+  }
+
+  let retryDelay = 1000;
+  let esInstance = null;
+
+  function sendHeartbeat() {
+    fetch(`${PROXY}/api/online/ping`)
+      .then(r => r.json())
+      .then(d => {
+        if (typeof d?.count === 'number') animateCount(d.count);
+      })
+      .catch(() => {});
+  }
+
+  function connectSSE() {
+    if (esInstance) {
+      try { esInstance.close(); } catch (e) {}
+    }
+
+    const url = `${PROXY}/api/online/stream`;
+    esInstance = new EventSource(url);
+
+    esInstance.onmessage = (e) => {
+      try {
+        const data = JSON.parse(e.data);
+        if (typeof data.count === 'number') {
+          animateCount(data.count);
+          retryDelay = 1000;
+        }
+      } catch (err) {
+        // ignore
+      }
+    };
+
+    esInstance.onerror = () => {
+      try { esInstance.close(); } catch (e) {}
+      esInstance = null;
+      setTimeout(connectSSE, retryDelay);
+      retryDelay = Math.min(retryDelay * 2, 30000);
+    };
+  }
+
+  function pollFallback() {
+    sendHeartbeat();
+    setInterval(sendHeartbeat, 25000);
+  }
+
+  // Heartbeat ping every 45s to maintain active status
+  sendHeartbeat();
+  setInterval(sendHeartbeat, 45000);
+
+  if (typeof EventSource !== 'undefined') {
+    connectSSE();
+  } else {
+    pollFallback();
+  }
+
+  // When tab becomes active again, immediately refresh count
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) {
+      sendHeartbeat();
+    }
+  });
+})();
+
+/* =====================================================
+   Security & Anti-Cloning
+   ===================================================== */
+(function initSecurity() {
+  // Disable Right-Click Context Menu
+  document.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+  });
+
+  // Prevent Image drag-and-drop
+  document.addEventListener('dragstart', (e) => {
+    if (e.target.nodeName === 'IMG' || e.target.nodeName === 'A') {
+      e.preventDefault();
+    }
+  });
+
+  // Disable DevTools Keyboard Shortcuts
+  document.addEventListener('keydown', (e) => {
+    // F12
+    if (e.key === 'F12') {
+      e.preventDefault();
+    }
+    
+    // Ctrl+Shift+I / Cmd+Option+I (Inspect)
+    // Ctrl+Shift+J / Cmd+Option+J (Console)
+    // Ctrl+Shift+C / Cmd+Option+C (Element select)
+    // Ctrl+U / Cmd+U (View source)
+    if (e.ctrlKey || e.metaKey) {
+      if (e.shiftKey && ['I', 'J', 'C', 'i', 'j', 'c'].includes(e.key)) {
+        e.preventDefault();
+      }
+      if (['U', 'u', 'S', 's'].includes(e.key)) {
+        e.preventDefault();
+      }
+    }
+  });
+})();

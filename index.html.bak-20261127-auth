@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0a0a0a" />
+  <title>KomikZone – Baca Manga Manhwa Manhua Online</title>
+  <meta name="description"
+    content="Baca manga, manhwa, manhua terlengkap. Update chapter terbaru setiap hari gratis!" />
+  <meta name="keywords"
+    content="baca manga, manga indonesia, manhwa, manhua, baca komik online, komik terbaru, komik gratis, komikzone" />
+  <meta name="robots" content="index, follow" />
+  <meta name="author" content="KomikZone" />
+  <link rel="canonical" href="https://www.komikzone.web.id/" />
+  <link rel="icon" type="image/png" href="/favicon.png" />
+  <link rel="apple-touch-icon" href="/favicon.png" />
+  <link rel="manifest" href="/manifest.json" />
+
+  <!-- Open Graph (tampilan saat link dibagikan) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="KomikZone" />
+  <meta property="og:title" content="KomikZone – Baca Manga, Manhwa & Manhua Online" />
+  <meta property="og:description"
+    content="Baca manga, manhwa, manhua terlengkap. Update chapter terbaru setiap hari gratis!" />
+  <meta property="og:url" content="https://www.komikzone.web.id/" />
+  <meta property="og:image" content="https://www.komikzone.web.id/og-image.png" />
+  <meta property="og:locale" content="id_ID" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="KomikZone – Baca Manga, Manhwa & Manhua Online" />
+  <meta name="twitter:description"
+    content="Baca manga, manhwa, manhua terlengkap. Update chapter terbaru setiap hari gratis!" />
+  <meta name="twitter:image" content="https://www.komikzone.web.id/og-image.png" />
+
+  <!-- Structured data: WebSite + search box Google -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebSite",
+      "name": "KomikZone",
+      "url": "https://www.komikzone.web.id/",
+      "inLanguage": "id-ID",
+      "potentialAction": {
+        "@type": "SearchAction",
+        "target": {
+          "@type": "EntryPoint",
+          "urlTemplate": "https://www.komikzone.web.id/?q={search_term_string}"
+        },
+        "query-input": "required name=search_term_string"
+      }
+    }
+    </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@600;700;800;900&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css?v=20261122detail" />
+</head>
+
+<body class="no-select no-drag">
+
+  <!-- ========== SPLASH SCREEN ========== -->
+  <div class="splash" id="splash">
+    <div class="splash-inner">
+      <img src="/icon-512.png" alt="KomikZone" class="splash-icon" />
+      <div class="splash-name">KomikZone</div>
+      <div class="splash-tagline">Manga · Manhwa · Manhua</div>
+    </div>
+  </div>
+
+  <!-- ========== NAVBAR ========== -->
+  <header class="navbar" id="navbar">
+    <div class="nav-wrap">
+      <a class="brand" href="#" data-nav="home">
+        <img src="/favicon.png" alt="KomikZone Logo" class="brand-logo" width="32" height="32" />
+        <span class="brand-name">KomikZone</span>
+      </a>
+
+      <!-- Search bar – centred like Shinigami -->
+      <div class="nav-search" id="nav-search">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <circle cx="11" cy="11" r="8" />
+          <path d="m21 21-4.35-4.35" />
+        </svg>
+        <input id="q" type="text" placeholder="Cari Komik" autocomplete="off" />
+        <kbd>Ctrl</kbd><kbd>K</kbd>
+        <div class="search-drop" id="search-drop"></div>
+      </div>
+
+      <div class="nav-actions">
+        <div class="online-badge" id="online-badge" title="Pengguna aktif sekarang">
+          <span class="online-dot"></span>
+          <span class="online-count" id="online-count">—</span>
+          <span class="online-label">online</span>
+        </div>
+        <div class="notif-wrap" id="notif-wrap">
+          <button class="notif-bell" id="notif-bell" title="Notifikasi update" aria-label="Notifikasi">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+              <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+            </svg>
+            <span class="notif-badge" id="notif-badge" hidden></span>
+          </button>
+          <div class="notif-drop" id="notif-drop">
+            <div class="notif-head">
+              <strong><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg> Update Komik</strong>
+              <button id="notif-clear">Tandai dibaca</button>
+            </div>
+            <div class="notif-list" id="notif-list"></div>
+          </div>
+        </div>
+        <button class="hamburger" id="hamburger">
+          <span /><span /><span />
+        </button>
+      </div>
+    </div>
+
+    <!-- desktop nav tabs under searchbar row -->
+    <div class="nav-tabs" id="nav-tabs">
+      <a class="ntab active" data-nav="home">Home</a>
+      <a class="ntab" data-nav="explore">Explore</a>
+      <a class="ntab" data-nav="top">Top Komik</a>
+      <a class="ntab" data-nav="schedule"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Jadwal</a>
+      <a class="ntab" data-nav="genre">Genre</a>
+      <a class="ntab" data-nav="allseries">All Series</a>
+      <a class="ntab" data-nav="library">Library</a>
+    </div>
+  </header>
+
+  <!-- mobile menu -->
+  <nav class="mmenu" id="mmenu">
+    <a class="mlink active" data-nav="home"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></svg> Home</a>
+    <a class="mlink" data-nav="explore"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg> Explore</a>
+    <a class="mlink" data-nav="top"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg> Top Komik</a>
+    <a class="mlink" data-nav="schedule"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Jadwal Update</a>
+    <a class="mlink" data-nav="genre"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg> Genre</a>
+    <a class="mlink" data-nav="allseries"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg> All Series</a>
+    <a class="mlink" data-nav="library"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg> Library Favorit</a>
+    <div class="mmenu-online">
+      <span class="online-dot"></span>
+      <span class="mmenu-online-count" id="mmenu-online-count">—</span>
+      <span>pengguna online</span>
+    </div>
+  </nav>
+
+  <!-- notice bar -->
+  <div class="notice-bar" id="notice-bar">
+    <span class="notice-label">Notice</span>
+    <span class="notice-text">Database komik terlengkap · Update tiap hari · Gratis tanpa login!</span>
+    <button class="notice-close" id="notice-close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+
+  <!-- ========== MAIN ========== -->
+  <main id="main">
+
+    <!-- HOME -->
+    <div id="pg-home" class="pg active">
+
+
+
+      <!-- Featured Slider -->
+      <section class="featured" id="featured">
+        <div class="feat-slides" id="feat-slides"><!-- JS --></div>
+        <button class="feat-arrow left" id="feat-prev">‹</button>
+        <button class="feat-arrow right" id="feat-next">›</button>
+        <div class="feat-dots" id="feat-dots"></div>
+      </section>
+
+      <!-- Rank strip (ala Shinigami) -->
+      <section class="rank-blk" id="rank-blk">
+        <div class="rank-tabs">
+          <button class="rtab active" data-rank="reko">Rekomendasi</button>
+          <button class="rtab" data-rank="daily">Rank Harian</button>
+          <button class="rtab" data-rank="weekly">Rank Mingguan</button>
+          <button class="rtab" data-rank="all">Rank All Time</button>
+        </div>
+        <div class="rank-row" id="rank-row"></div>
+        <div class="rank-nav">
+          <button class="rank-arrow" id="rank-prev" aria-label="Geser kiri">&lsaquo;</button>
+          <button class="rank-arrow" id="rank-next" aria-label="Geser kanan">&rsaquo;</button>
+        </div>
+      </section>
+
+      <!-- Genre quick strip -->
+      <nav class="genre-strip" id="genre-strip">
+        <div class="genre-strip-inner" id="genre-strip-inner"></div>
+      </nav>
+
+      <!-- 2-column layout: main + sidebar (like komikkita) -->
+      <div class="home-layout">
+        <div class="home-main">
+
+          <!-- Terakhir Dibaca -->
+          <section class="home-blk" id="history-blk" style="display:none">
+            <div class="blk-head">
+              <h2 class="blk-title"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg> Terakhir Dibaca</h2>
+              <button class="blk-more" id="clear-history" style="color:var(--txt3);font-size:.72rem">Hapus Semua</button>
+            </div>
+            <div class="history-row" id="history-row"><!-- JS --></div>
+          </section>
+
+          <!-- Rekomendasi (4-card slider with type filter) -->
+          <section class="home-blk" id="reko-blk">
+            <div class="blk-head">
+              <h2 class="blk-title"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.87 6.48.94-4.69 4.57 1.11 6.45L12 17.37l-5.8 3.05 1.11-6.45L2.62 9.4l6.48-.94z" fill="currentColor" stroke="none"/></svg> Rekomendasi</h2>
+            </div>
+            <div class="reko-filter">
+              <button class="filt active" data-reko="all">Semua</button>
+              <button class="filt" data-reko="Manhwa">Manhwa</button>
+              <button class="filt" data-reko="Manga">Manga</button>
+              <button class="filt" data-reko="Manhua">Manhua</button>
+            </div>
+            <div class="reko-slider-wrap">
+              <button class="reko-arrow left" id="reko-prev">‹</button>
+              <div class="reko-slider" id="reko-slider">
+                <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+                <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+                <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+                <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+              </div>
+              <button class="reko-arrow right" id="reko-next">›</button>
+            </div>
+          </section>
+
+          <!-- Update Terbaru (card grid + pagination) -->
+          <section class="home-blk">
+            <div class="blk-head">
+              <h2 class="blk-title"><span class="live-dot"></span> Update Terbaru</h2>
+              <a class="blk-more" data-nav="explore" href="#">Semua</a>
+            </div>
+            <div class="card-grid" id="update-grid"></div>
+            <div class="pager" id="update-pager"></div>
+          </section>
+
+          <!-- Slot iklan -->
+          <div class="ad-slot">
+            <div class="ad-box ad-728">Slot iklan tersedia. <a href="mailto:dknimelol@gmail.com">Hubungi dknimelol@gmail.com</a></div>
+          </div>
+
+          <!-- Popular / Hot -->
+          <section class="home-blk">
+            <div class="blk-head">
+              <h2 class="blk-title"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg> Komik Populer</h2>
+              <a class="blk-more" data-nav="top" href="#">Semua</a>
+            </div>
+            <div class="card-grid" id="pop-grid">
+              <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+              <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+              <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+              <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+              <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+              <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+              <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+              <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+            </div>
+          </section>
+
+          <!-- Slot iklan -->
+          <div class="ad-slot">
+            <div class="ad-box ad-728">Slot iklan tersedia. <a href="mailto:dknimelol@gmail.com">Hubungi dknimelol@gmail.com</a></div>
+          </div>
+
+          <!-- Manhwa Webtoon -->
+          <section class="home-blk">
+            <div class="blk-head">
+              <h2 class="blk-title"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M12 18h.01"/></svg> Manhwa / Webtoon</h2>
+              <a class="blk-more" data-nav="genre" href="#">Lihat Genre</a>
+            </div>
+            <div class="card-grid" id="manhwa-grid">
+              <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+              <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+              <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+              <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+              <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+              <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+              <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+              <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+            </div>
+          </section>
+
+          <!-- Slot iklan -->
+          <div class="ad-slot">
+            <div class="ad-box ad-728">Slot iklan tersedia. <a href="mailto:dknimelol@gmail.com">Hubungi dknimelol@gmail.com</a></div>
+          </div>
+
+          <!-- Manhua -->
+          <section class="home-blk">
+            <div class="blk-head">
+              <h2 class="blk-title"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 17V5a2 2 0 0 0-2-2H4"/><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"/></svg> Manhua / Donghua</h2>
+              <a class="blk-more" data-nav="allseries" href="#">Lihat Semua</a>
+            </div>
+            <div class="card-grid" id="manhua-grid">
+              <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+              <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+              <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+              <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+              <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+              <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+              <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+              <div class="skel-card"><div class="skel-img"></div><div class="kc-body"><div class="skel-line"></div><div class="skel-line s"></div></div></div>
+            </div>
+          </section>
+          <!-- Slot iklan: blok 4 banner (pola Shinigami) -->
+          <div class="ad-block">
+            <div class="ad-box">Slot iklan tersedia. <a href="mailto:dknimelol@gmail.com">Hubungi dknimelol@gmail.com</a></div>
+            <div class="ad-box">Slot iklan tersedia. <a href="mailto:dknimelol@gmail.com">Hubungi dknimelol@gmail.com</a></div>
+            <div class="ad-box">Slot iklan tersedia. <a href="mailto:dknimelol@gmail.com">Hubungi dknimelol@gmail.com</a></div>
+            <div class="ad-box">Slot iklan tersedia. <a href="mailto:dknimelol@gmail.com">Hubungi dknimelol@gmail.com</a></div>
+          </div>
+        </div>
+
+        <!-- Sidebar kanan (like komikkita) -->
+        <aside class="home-side">
+          <section class="side-widget">
+            <h3 class="sw-head"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg> Popular Series</h3>
+            <div class="wpop-tabs" id="wpop-tabs">
+              <button class="wtab active" data-range="weekly">Mingguan</button>
+              <button class="wtab" data-range="daily">Hari Ini</button>
+              <button class="wtab" data-range="rating">Top Rating</button>
+            </div>
+            <div class="wpop-list" id="wpop-list">
+              <div class="sw-skel"></div><div class="sw-skel"></div><div class="sw-skel"></div>
+              <div class="sw-skel"></div><div class="sw-skel"></div>
+            </div>
+          </section>
+
+          <section class="side-widget">
+            <h3 class="sw-head"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.94 15.5a2 2 0 0 0-1.44-1.44L2.37 12.5a.5.5 0 0 1 0-.98l6.13-1.56A2 2 0 0 0 9.94 8.5l1.56-6.13a.5.5 0 0 1 .98 0l1.56 6.13a2 2 0 0 0 1.44 1.44l6.13 1.56a.5.5 0 0 1 0 .98l-6.13 1.56a2 2 0 0 0-1.44 1.44l-1.56 6.13a.5.5 0 0 1-.98 0z"/></svg> Series Baru</h3>
+            <div class="ns-list" id="ns-list">
+              <div class="sw-skel"></div><div class="sw-skel"></div><div class="sw-skel"></div>
+            </div>
+          </section>
+
+          <!-- Slot iklan sidebar -->
+          <div class="ad-slot">
+            <div class="ad-box ad-slim">Slot iklan tersedia. <a href="mailto:dknimelol@gmail.com">Hubungi dknimelol@gmail.com</a></div>
+          </div>
+
+          <section class="side-widget">
+            <h3 class="sw-head"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg> Genre</h3>
+            <div class="side-genres" id="side-genres"></div>
+          </section>
+
+          <!-- Slot iklan sidebar -->
+          <div class="ad-slot">
+            <div class="ad-box ad-300">Slot iklan tersedia. <a href="mailto:dknimelol@gmail.com">Hubungi dknimelol@gmail.com</a></div>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- EXPLORE -->
+    <div id="pg-explore" class="pg">
+      <div class="pg-header">
+        <h1><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg> Explore Komik</h1>
+        <p>Jelajahi semua manga, manhwa, dan manhua bahasa Indonesia dari database KomikZone</p>
+        <div class="filt-row">
+          <button class="filt active" data-t="">Semua</button>
+          <button class="filt" data-t="Manga">Manga</button>
+          <button class="filt" data-t="Manhwa">Manhwa</button>
+          <button class="filt" data-t="Manhua">Manhua</button>
+        </div>
+        <div class="filt-row">
+          <button class="filt sfilt active" data-s="">Semua Status</button>
+          <button class="filt sfilt" data-s="ongoing"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg> Ongoing</button>
+          <button class="filt sfilt" data-s="completed"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg> Tamat</button>
+        </div>
+        <div class="sort-row">
+          <span>Urutkan:</span>
+          <select id="exp-sort">
+            <option value="update">Terbaru</option>
+            <option value="popular">Terpopuler</option>
+            <option value="rating">Skor Tertinggi</option>
+          </select>
+        </div>
+      </div>
+      <div class="card-grid wide" id="exp-grid"></div>
+      <div class="pager" id="exp-pager"></div>
+
+      <!-- Slot iklan -->
+      <div class="ad-slot">
+        <div class="ad-box ad-728">Slot iklan tersedia. <a href="mailto:dknimelol@gmail.com">Hubungi dknimelol@gmail.com</a></div>
+      </div>
+    </div>
+
+    <!-- TOP -->
+    <div id="pg-top" class="pg">
+      <div class="pg-header">
+        <h1><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg> Top Komik</h1>
+        <p>Komik terpopuler di KomikZone, bahasa Indonesia lengkap!</p>
+        <div class="filt-row">
+          <button class="filt active" data-t="all">Semua</button>
+          <button class="filt" data-t="Manga">Manga</button>
+          <button class="filt" data-t="Manhwa">Manhwa</button>
+          <button class="filt" data-t="Manhua">Manhua</button>
+        </div>
+      </div>
+      <div class="card-grid wide" id="top-grid"></div>
+      <div class="pager" id="top-pager"></div>
+
+      <!-- Slot iklan -->
+      <div class="ad-slot">
+        <div class="ad-box ad-728">Slot iklan tersedia. <a href="mailto:dknimelol@gmail.com">Hubungi dknimelol@gmail.com</a></div>
+      </div>
+    </div>
+
+    <!-- JADWAL UPDATE -->
+    <div id="pg-schedule" class="pg">
+      <div class="pg-header">
+        <h1><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg> Jadwal Update</h1>
+        <p>Komik yang update tiap hari, dikelompokkan berdasarkan hari rilis (WIB).</p>
+        <div class="filt-row" id="sch-days">
+          <button class="filt" data-d="1">Senin</button>
+          <button class="filt" data-d="2">Selasa</button>
+          <button class="filt" data-d="3">Rabu</button>
+          <button class="filt" data-d="4">Kamis</button>
+          <button class="filt" data-d="5">Jumat</button>
+          <button class="filt" data-d="6">Sabtu</button>
+          <button class="filt" data-d="7">Minggu</button>
+        </div>
+      </div>
+      <div class="card-grid wide" id="sch-grid"></div>
+
+      <!-- Slot iklan -->
+      <div class="ad-slot">
+        <div class="ad-box ad-728">Slot iklan tersedia. <a href="mailto:dknimelol@gmail.com">Hubungi dknimelol@gmail.com</a></div>
+      </div>
+    </div>
+
+    <!-- LIBRARY (BOOKMARKS) -->
+    <div id="pg-library" class="pg">
+      <div class="pg-header">
+        <h1><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg> Library</h1>
+        <p>Koleksi komik yang Anda simpan & download untuk dibaca offline.</p>
+      </div>
+      <div class="stats-card" id="stats-card">
+        <div class="stat-box"><div class="stat-num" id="st-today">0</div><div class="stat-lbl">Chapter hari ini</div></div>
+        <div class="stat-box"><div class="stat-num" id="st-week">0</div><div class="stat-lbl">7 hari terakhir</div></div>
+        <div class="stat-box"><div class="stat-num" id="st-total">0</div><div class="stat-lbl">Total dibaca</div></div>
+        <div class="stat-box"><div class="stat-num" id="st-streak">0</div><div class="stat-lbl">Streak harian</div></div>
+      </div>
+      <div class="lib-tabs" id="lib-tabs">
+        <button class="lib-tab active" data-ltab="fav"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg> Favorit</button>
+        <button class="lib-tab" data-ltab="offline"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg> Offline <span id="lib-off-count"></span></button>
+      </div>
+      <div class="card-grid wide" id="library-grid">
+        <!-- Bookmark cards rendered here -->
+      </div>
+      <div id="offline-panel" class="hidden">
+        <div class="off-bar">
+          <span id="off-size">Menghitung...</span>
+          <button class="btn-danger-sm" id="off-clear-all"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg> Hapus semua</button>
+        </div>
+        <div id="offline-list"></div>
+      </div>
+    </div>
+
+    <!-- GENRE -->
+    <div id="pg-genre" class="pg">
+      <div class="pg-header">
+        <h1><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg> Genre Komik</h1>
+        <p>Pilih genre favorit kamu</p>
+      </div>
+      <div class="genre-grid" id="genre-grid"></div>
+
+      <!-- Slot iklan -->
+      <div class="ad-slot">
+        <div class="ad-box ad-728">Slot iklan tersedia. <a href="mailto:dknimelol@gmail.com">Hubungi dknimelol@gmail.com</a></div>
+      </div>
+    </div>
+
+    <!-- GENRE VIEW (hasil pilih genre) -->
+    <div id="pg-genreview" class="pg">
+      <div class="pg-header">
+        <h1 id="genre-view-title">Genre</h1>
+        <p>Komik berdasarkan genre pilihan</p>
+      </div>
+      <div class="card-grid wide" id="genre-view-grid"></div>
+      <div class="pager" id="genre-view-pager"></div>
+
+      <!-- Slot iklan -->
+      <div class="ad-slot">
+        <div class="ad-box ad-728">Slot iklan tersedia. <a href="mailto:dknimelol@gmail.com">Hubungi dknimelol@gmail.com</a></div>
+      </div>
+    </div>
+
+    <!-- ALL SERIES -->
+    <div id="pg-allseries" class="pg">
+      <div class="pg-header">
+        <h1><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg> All Series</h1>
+        <p>Semua komik ada di database KomikZone, bahasa Indonesia!</p>
+        <div class="filt-row">
+          <button class="filt active" data-t="">Semua</button>
+          <button class="filt" data-t="manga">Manga</button>
+          <button class="filt" data-t="manhwa">Manhwa</button>
+          <button class="filt" data-t="manhua">Manhua</button>
+        </div>
+      </div>
+      <div class="card-grid wide" id="all-grid"></div>
+      <div class="pager" id="all-pager"></div>
+
+      <!-- Slot iklan -->
+      <div class="ad-slot">
+        <div class="ad-box ad-728">Slot iklan tersedia. <a href="mailto:dknimelol@gmail.com">Hubungi dknimelol@gmail.com</a></div>
+      </div>
+    </div>
+
+    <!-- DETAIL -->
+    <div id="pg-detail" class="pg">
+      <div id="detail-root"></div>
+    </div>
+
+    <!-- READER -->
+    <div id="pg-reader" class="pg">
+      <!-- Fullscreen reader toolbar -->
+      <div class="reader-bar" id="reader-bar">
+        <button class="r-back" id="r-back">← Kembali</button>
+        <div class="r-title" id="r-title">Memuat...</div>
+        <div class="r-controls">
+          <button class="r-btn" id="r-prev-ch" title="Chapter sebelumnya">‹ Ch</button>
+          <span class="r-ch-info" id="r-ch-info"></span>
+          <button class="r-btn" id="r-next-ch" title="Chapter berikutnya">Ch ›</button>
+          <button class="r-btn" id="r-reload" title="Muat ulang chapter"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg></button>
+          <button class="r-btn" id="r-chlist" title="Daftar semua chapter"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/></svg></button>
+          <button class="r-btn" id="r-settings" title="Pengaturan reader"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
+      </div>
+
+      <!-- Pages container -->
+      <div class="reader-wrap" id="reader-wrap">
+        <div class="reader-pages" id="reader-pages"></div>
+      </div>
+
+      <!-- Panel pengaturan reader -->
+      <div class="reader-settings hidden" id="reader-settings-pop">
+        <div class="rs-title"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg> Pengaturan Reader</div>
+        <div class="rs-row">
+          <span class="rs-label"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></span>
+          <input type="range" id="bright-slider" min="30" max="100" value="100" step="5">
+          <span class="rs-val" id="bright-val">100%</span>
+        </div>
+        <label class="rs-toggle">
+          <input type="checkbox" id="saver-toggle">
+          <span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13a10 10 0 0 1 14 0"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M12 20h.01"/></svg> Mode hemat data <small>±70% lebih ringan</small></span>
+        </label>
+        <label class="rs-toggle">
+          <input type="checkbox" id="autonext-toggle">
+          <span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 4 14 8-14 8z" fill="currentColor" stroke="none"/><path d="M20 5v14"/></svg> Auto-lanjut chapter <small>otomatis buka berikutnya</small></span>
+        </label>
+        <div class="rs-btns">
+          <button class="r-btn" id="rs-fit">⇔ Lebar</button>
+          <button class="r-btn" id="rs-dl"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg> Download chapter</button>
+        </div>
+      </div>
+
+      <!-- Popup daftar chapter -->
+      <div class="reader-settings chlist-pop hidden" id="chlist-pop">
+        <div class="rs-title"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4M12 16h4M8 11h.01M8 16h.01"/></svg> Daftar Chapter</div>
+        <div class="chlist-search">
+          <input id="chlist-q" type="text" placeholder="Cari chapter..." autocomplete="off">
+        </div>
+        <div class="chlist-items" id="chlist-items"></div>
+      </div>
+
+      <!-- Floating chapter nav (auto-hide on scroll, tap to show) -->
+      <div class="reader-floatnav" id="reader-floatnav">
+        <button class="rfn-btn" id="rfn-home" title="Home">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+          <span>Home</span>
+        </button>
+        <button class="rfn-btn rfn-prev" id="rfn-prev" title="Chapter Sebelumnya">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+          <span>Prev</span>
+        </button>
+        <div class="rfn-info" id="rfn-info">—</div>
+        <button class="rfn-btn rfn-next" id="rfn-next" title="Chapter Berikutnya">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
+          <span>Next</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- TEXT PAGE (Disclaimer, About, dll) -->
+    <div id="pg-page" class="pg">
+      <div class="pg-header">
+        <h1 id="text-page-title">...</h1>
+      </div>
+      <div class="text-page-content" id="text-page-content"></div>
+    </div>
+
+  </main>
+
+  <!-- Bottom Nav (Shinigami style) -->
+  <nav class="bnav">
+    <a class="bnav-i active" data-nav="home">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z" />
+      </svg>
+      <span>Home</span>
+    </a>
+    <a class="bnav-i" data-nav="explore">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="11" cy="11" r="8" />
+        <path d="m21 21-4.35-4.35" />
+      </svg>
+      <span>Explore</span>
+    </a>
+    <a class="bnav-i" data-nav="top">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2l3.09 6.26L22 9.27l-5 4.14 1.18 6.88L12 17.77l-6.18 3.52L7 13.41 2 9.27l6.91-1.01L12 2z" />
+      </svg>
+      <span>Top</span>
+    </a>
+    <a class="bnav-i" data-nav="genre">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <rect x="3" y="3" width="7" height="7" />
+        <rect x="14" y="3" width="7" height="7" />
+        <rect x="14" y="14" width="7" height="7" />
+        <rect x="3" y="14" width="7" height="7" />
+      </svg>
+      <span>Library</span>
+    </a>
+    <a class="bnav-i" data-nav="allseries">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+      </svg>
+      <span>All Series</span>
+    </a>
+  </nav>
+
+  <!-- Footer -->
+  <footer class="site-footer" id="site-footer">
+    <div class="footer-inner">
+      <nav class="footer-links">
+        <a class="footer-link" href="#" onclick="event.preventDefault();showPage('disclaimer')">Disclaimer</a>
+        <a class="footer-link" href="#" onclick="event.preventDefault();showPage('privacy')">Privacy Policy</a>
+        <a class="footer-link" href="#" onclick="event.preventDefault();showPage('about')">About</a>
+        <a class="footer-link" href="#" onclick="event.preventDefault();showPage('kontak')">Kontak</a>
+      </nav>
+      <p class="footer-copy">© 2025 <strong>KomikZone</strong> — Baca Manga, Manhwa &amp; Manhua Online Gratis</p>
+      <p class="footer-copy">Dibuat oleh <strong>Didi Purnomo</strong> — Mahasiswa Informatika, UIN K.H. Abdurrahman Wahid Pekalongan</p>
+      <div class="footer-online">
+        <span class="online-dot"></span>
+        <span class="online-count" id="footer-online-count">—</span>
+        <span>pengguna sedang online</span>
+      </div>
+    </div>
+  </footer>
+
+  <div class="toast" id="toast"></div>
+  <button class="btt" id="btt">↑</button>
+
+  <!-- Trakteer Popup -->
+  <div class="popup-overlay" id="trakteer-popup">
+    <div class="popup-box">
+      <button class="popup-close" id="popup-close">Tutup (5)</button>
+      <div class="popup-icon"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><path d="M6 2v2M10 2v2M14 2v2"/></svg></div>
+      <h3 class="popup-title">Dukung KomikZone!</h3>
+      <p class="popup-desc">Suka baca komik di sini? Dukung kami dengan traktir kopi agar web ini terus update dan bebas
+        iklan mengganggu!</p>
+      <a href="https://teer.id/komikzone" target="_blank" rel="noopener" class="popup-btn" id="popup-btn">
+        Dukung via Trakteer
+      </a>
+    </div>
+  </div>
+
+  <!-- PWA Install Prompt -->
+  <div class="pwa-prompt" id="pwa-prompt">
+    <div class="pwa-content">
+      <img src="/icon-192.png" alt="Icon" class="pwa-icon">
+      <div class="pwa-text">
+        <h4>Install KomikZone</h4>
+        <p>Akses lebih cepat & tanpa browser!</p>
+      </div>
+    </div>
+    <div class="pwa-actions">
+      <button class="pwa-btn pwa-install" id="pwa-install">Install</button>
+      <button class="pwa-btn pwa-cancel" id="pwa-cancel">Nanti</button>
+    </div>
+  </div>
+
+  <script>
+    // Inline helper so skeleton renders server-side style
+    function skel(n) {
+      return Array(n).fill(`<div class="skel-card"><div class="skel-img"></div><div class="skel-line" style="margin:.7rem .7rem .3rem"></div><div class="skel-line s" style="margin:0 .7rem .7rem"></div></div>`).join('');
+    }
+
+    // Splash screen dismiss
+    (function() {
+      const splash = document.getElementById('splash');
+      if (!splash) return;
+      // Only show splash on first visit or PWA launch
+      const hideSplash = () => {
+        splash.classList.add('hide');
+        setTimeout(() => { splash.style.display = 'none'; }, 520);
+      };
+      // Hide after 1.8s minimum, or when page is interactive
+      const minTime = 1800;
+      const start = Date.now();
+      const tryHide = () => {
+        const elapsed = Date.now() - start;
+        const wait = Math.max(0, minTime - elapsed);
+        setTimeout(hideSplash, wait);
+      };
+      if (document.readyState === 'complete') {
+        tryHide();
+      } else {
+        window.addEventListener('load', tryHide);
+      }
+    })();
+
+    // Service Worker Registration for PWABuilder detection
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(err => {
+          console.log('SW registration failed: ', err);
+        });
+      });
+    }
+  </script>
+  <script src="/app.js?v=20261122detail"></script>
+</body>
+
+</html>
