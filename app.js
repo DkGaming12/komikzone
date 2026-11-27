@@ -3019,10 +3019,10 @@ window.addEventListener('appinstalled', () => {
   const MONTHS_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
   const ico = (p) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
   const P_USER = '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>';
-  const P_GEAR = '<circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.2 4.2l2.8 2.8M17 17l2.8 2.8M1 12h4M19 12h4M4.2 19.8 7 17M17 7l2.8-2.8"/>';
+  const P_GEAR = '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3"/><path d="M14 2v4M8 10v4M16 18v4"/>';
   const P_PEN = '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/>';
   const P_CHEV = '<path d="m9 18 6-6-6-6"/>';
-  const P_SPARK = '<path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>';
+  const P_SPARK = '<path d="M12 2l2.5 6.9L21.5 11l-7 2.1L12 20l-2.5-6.9L2.5 11l7-2.1z"/>';
   const FRAMES = [
     { id: 'emas', name: 'Emas', css: 'linear-gradient(135deg,#ffe9a8,#ffb400 45%,#b97e00)' },
     { id: 'none', name: 'Tanpa bingkai', css: 'transparent' },
@@ -3085,12 +3085,12 @@ window.addEventListener('appinstalled', () => {
     return { pts, rank: cur.r, next, pct, left: next ? next.min - pts : 0 };
   }
   const BADGES = [
-    { id: 'awakened', name: 'Awakened', desc: 'Baca chapter pertamamu', icon: '<path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/>', test: st => st.chRead >= 1 },
-    { id: 'aktif', name: 'Pembaca Aktif', desc: 'Streak baca 3 hari', icon: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>', test: st => st.streak >= 3 },
-    { id: 'kolektor', name: 'Kolektor', desc: 'Simpan 10 komik di Library', icon: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>', test: st => st.bookmarks.length >= 10 },
-    { id: 'penjelajah', name: 'Penjelajah', desc: 'Baca 10 judul berbeda', icon: '<circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36z"/>', test: st => st.history.length >= 10 },
-    { id: 'pemburu', name: 'Pemburu Chapter', desc: 'Baca 100 chapter', icon: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>', test: st => st.chRead >= 100 },
-    { id: 'legenda', name: 'Hunter Legendaris', desc: 'Baca 500 chapter', icon: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>', test: st => st.chRead >= 500 },
+    { id: 'awakened', name: 'Awakened', desc: 'Baca chapter pertamamu', g: ['#38bdf8', '#2563eb'], icon: '<path d="M12 2l2.4 7.2L22 12l-7.6 2.8L12 22l-2.4-7.2L2 12l7.6-2.8z"/>', test: st => st.chRead >= 1 },
+    { id: 'aktif', name: 'Pembaca Aktif', desc: 'Streak baca 3 hari', g: ['#fb923c', '#ea580c'], icon: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>', test: st => st.streak >= 3 },
+    { id: 'kolektor', name: 'Kolektor', desc: 'Simpan 10 komik di Library', g: ['#a78bfa', '#7c3aed'], icon: '<path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>', test: st => st.bookmarks.length >= 10 },
+    { id: 'penjelajah', name: 'Penjelajah', desc: 'Baca 10 judul berbeda', g: ['#34d399', '#059669'], icon: '<circle cx="12" cy="12" r="10"/><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36z"/>', test: st => st.history.length >= 10 },
+    { id: 'pemburu', name: 'Pemburu Chapter', desc: 'Baca 100 chapter', g: ['#f472b6', '#db2777'], icon: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>', test: st => st.chRead >= 100 },
+    { id: 'legenda', name: 'Hunter Legendaris', desc: 'Baca 500 chapter', g: ['#fbbf24', '#d97706'], icon: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>', test: st => st.chRead >= 500 },
   ];
 
   let pfTab = 'bookmark';
@@ -3140,17 +3140,19 @@ window.addEventListener('appinstalled', () => {
     const u = auth.user;
     const aura = auraInfo(st);
     root.innerHTML = `
-    <div class="pf-head">
-      <div class="pf-ava-wrap">${avatarHtml(96)}<button class="pf-ava-edit" id="pf-ava-edit" aria-label="Ubah avatar">${ico(P_PEN)}</button></div>
-      <div class="pf-id">
-        <div class="pf-name">${esc(u.name || 'Pembaca')}</div>
-        <div class="pf-mail">${esc(u.email || '')}</div>
-        <div class="pf-joined">${esc(fmtJoined(u.createdAt))}</div>
+    <div class="pf-hero">
+      <div class="pf-head">
+        <div class="pf-ava-wrap">${avatarHtml(96)}<button class="pf-ava-edit" id="pf-ava-edit" aria-label="Ubah avatar">${ico(P_PEN)}</button></div>
+        <div class="pf-id">
+          <div class="pf-name">${esc(u.name || 'Pembaca')}</div>
+          <div class="pf-mail">${esc(u.email || '')}</div>
+          <div class="pf-joined">${esc(fmtJoined(u.createdAt))}</div>
+        </div>
       </div>
-    </div>
-    <div class="pf-actions">
-      <button class="pf-btn" id="pf-btn-avatar">${ico(P_USER)} Ubah avatar</button>
-      <button class="pf-btn" id="pf-btn-settings">${ico(P_GEAR)} Pengaturan</button>
+      <div class="pf-actions">
+        <button class="pf-btn" id="pf-btn-avatar">${ico(P_USER)} Ubah avatar</button>
+        <button class="pf-btn" id="pf-btn-settings">${ico(P_GEAR)} Pengaturan</button>
+      </div>
     </div>
     <div class="pf-stats">
       <div class="pf-stat"><div class="pf-stat-num gold">${st.history.length}</div><div class="pf-stat-lbl">Riwayat</div></div>
@@ -3169,7 +3171,7 @@ window.addEventListener('appinstalled', () => {
     </div>
     <div class="pf-sec-title">LENCANA</div>
     <div class="pf-badges">
-      ${BADGES.map(b => { const got = b.test(st); return `<div class="pf-badge ${got ? 'got' : 'lock'}" title="${esc(b.desc)}"><span class="pf-badge-ic">${ico(b.icon)}</span><span>${esc(b.name)}</span></div>`; }).join('')}
+      ${BADGES.map(b => { const got = b.test(st); return `<div class="pf-badge ${got ? 'got' : 'lock'}" title="${esc(b.desc)}"><span class="pf-badge-ic" ${got ? `style="background:linear-gradient(135deg,${b.g[0]},${b.g[1]})"` : ''}>${ico(b.icon)}</span><span class="pf-badge-name">${esc(b.name)}</span></div>`; }).join('')}
     </div>
     <div class="pf-tabs">
       <button class="pf-tab ${pfTab === 'bookmark' ? 'active' : ''}" data-pftab="bookmark">Bookmark</button>

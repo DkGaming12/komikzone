@@ -5388,3 +5388,34 @@ body.in-reader .reader-floatnav.rfn-hidden {
 .pf-av-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .pf-av-thumb.letter { color: #fff; font-weight: 800; font-size: 1.3rem; }
 .pf-modal-foot { display: grid; grid-template-columns: 1fr 1fr; gap: .7rem; margin-top: 1.1rem; }
+
+/* ─── PROFIL POLISH v2 (2026-11-28, ala Shinigami) ─── */
+#pf-root { padding-top: 2px; }
+.pf-hero { background: linear-gradient(180deg, rgba(255,180,0,.14), rgba(255,180,0,.04) 58%, rgba(255,180,0,.015)); border: 1px solid rgba(255,180,0,.20); border-radius: 20px; padding: 18px 16px 16px; margin: 8px 0 14px; }
+.pf-hero .pf-head { padding: 0; }
+.pf-hero .pf-actions { margin: 14px 0 0; }
+.pf-name { font-size: 1.55rem; letter-spacing: -.01em; }
+.pf-mail { font-size: .92rem; }
+.pf-btn { padding: .85rem 1rem; border-radius: 14px; background: rgba(20,17,12,.72); backdrop-filter: blur(4px); }
+.pf-btn .ic { width: 19px; height: 19px; }
+.pf-stats { gap: .7rem; margin-bottom: 14px; }
+.pf-stat { padding: 1rem .3rem .9rem; border-radius: 16px; background: #141414; }
+.pf-stat-num { font-size: 1.5rem; }
+.pf-stat-lbl { font-size: .82rem; margin-top: .3rem; }
+.pf-aura { padding: 1.15rem 1.2rem 1.05rem; border-radius: 18px; background: #141414; margin-bottom: 20px; }
+.pf-aura-pts strong { font-size: 1.65rem; }
+.pf-aura-bar { height: 9px; margin: .8rem 0 .55rem; }
+.pf-sec-title { margin: 2px 0 10px; }
+.pf-badges { gap: .6rem; margin-bottom: 22px; }
+.pf-badge { padding: .38rem .9rem .38rem .38rem; gap: .6rem; background: #161616; border-color: rgba(255,255,255,.09); border-radius: 99px; }
+.pf-badge-ic { width: 31px; height: 31px; border-radius: 9px; background: #262626; color: #8a8a8a; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.pf-badge-ic .ic { width: 16px; height: 16px; }
+.pf-badge.got .pf-badge-ic { color: #fff; box-shadow: 0 3px 10px rgba(0,0,0,.45); }
+.pf-badge-name { font-size: .92rem; font-weight: 700; }
+.pf-badge.lock { opacity: 1; filter: none; }
+.pf-badge.lock .pf-badge-name { opacity: .42; font-weight: 600; }
+.pf-tabs { gap: .7rem; margin-bottom: 12px; }
+.pf-tab { padding: .72rem; border-radius: 13px; background: #141414; }
+.pf-row { padding: .6rem .85rem .6rem .6rem; border-radius: 15px; background: #141414; }
+.pf-empty { padding: 2.1rem 1.2rem; font-size: .93rem; line-height: 1.55; background: #121212; border: 1px dashed rgba(255,255,255,.10); border-radius: 16px; }
+.pf-guest-card { margin-top: 8px; }
