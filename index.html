@@ -58,7 +58,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@600;700;800;900&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=20261128pustaka" />
+  <link rel="stylesheet" href="/style.css?v=20261128komik" />
 </head>
 
 <body class="no-select no-drag">
@@ -502,10 +502,12 @@
         <h1><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg> Daftar Komik</h1>
         <p>Semua komik ada di database KomikZone, bahasa Indonesia!</p>
         <div class="filt-row">
-          <button class="filt active" data-t="">Semua</button>
-          <button class="filt" data-t="manga">Manga</button>
-          <button class="filt" data-t="manhwa">Manhwa</button>
-          <button class="filt" data-t="manhua">Manhua</button>
+          <select id="all-ftype" class="sr-sort sr-filter" aria-label="Filter tipe">
+            <option value="">Filter</option>
+            <option value="manhwa">Manhwa</option>
+            <option value="manga">Manga</option>
+            <option value="manhua">Manhua</option>
+          </select>
           <select id="all-sort" class="sr-sort" aria-label="Urutan">
             <option value="update">Update terbaru</option>
             <option value="popular">Paling populer</option>
@@ -740,7 +742,7 @@
       });
     }
   </script>
-  <script src="/app.js?v=20261128pustaka"></script>
+  <script src="/app.js?v=20261128komik"></script>
 </body>
 
 </html>

@@ -5489,3 +5489,8 @@ body.in-reader .reader-floatnav.rfn-hidden {
 .lib-sel { background: var(--bg4, #1d1b18); color: inherit; border: 1px solid var(--border2, rgba(255,255,255,.11)); border-radius: 11px; padding: .6rem .8rem; font-weight: 600; font-size: .9rem; cursor: pointer; font-family: inherit; }
 .lb-prog { height: 5px; border-radius: 99px; }
 .kz-account { margin-top: 1.4rem; }
+
+/* ─── DAFTAR KOMIK: kontrol ala Shinigami (2026-11-28) ─── */
+.sr-sort { margin-left: 0; background: #1d1a15; border: 1px solid rgba(255,255,255,.09); border-radius: 12px; padding: .68rem .9rem; font-weight: 700; font-size: .93rem; }
+.sr-bm { display: inline-flex; align-items: center; gap: .3rem; font-weight: 600; opacity: .85; }
+.sr-bm-ic { width: 13px; height: 13px; }

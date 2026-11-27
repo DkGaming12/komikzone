@@ -1146,7 +1146,7 @@ function buildSeriesRow(m, rank) {
     <div class="sr-main">
       <h3 class="sr-title">${esc(m.title || '')}</h3>
       ${meta1 ? `<div class="sr-meta1">${meta1}</div>` : ''}
-      <div class="sr-meta2"><span class="sr-rank">#${rank}</span>${m.score ? `<span class="sr-sep">·</span><span class="sr-score">★ ${esc(m.score)}</span>` : ''}</div>
+      <div class="sr-meta2"><span class="sr-rank">#${rank}</span>${m.bm ? `<span class="sr-sep">·</span><span class="sr-bm"><svg class="sr-bm-ic" viewBox="0 0 24 24" fill="#38bdf8" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>${Number(m.bm).toLocaleString('id-ID')}</span>` : ''}${m.score ? `<span class="sr-sep">·</span><span class="sr-score">★ ${esc(m.score)}</span>` : ''}</div>
       ${m.synopsis ? `<p class="sr-syn">${esc(m.synopsis)}</p>` : ''}
       ${chNum ? `<div class="sr-ch"><span class="sr-ch-n">Chapter ${esc(chNum)}</span>${m.latestDate ? `<span class="sr-sep">·</span><span class="sr-ch-t">${esc(m.latestDate)}</span>` : ''}</div>` : ''}
     </div>`;
@@ -1183,10 +1183,7 @@ async function loadAllSeries(pg = 1) {
 }
 window.loadAllSeries = loadAllSeries;
 
-$$('#pg-allseries .filt[data-t]').forEach(b => b.addEventListener('click', () => {
-  $$('#pg-allseries .filt[data-t]').forEach(x => x.classList.remove('active'));
-  b.classList.add('active'); allType = b.dataset.t; loadAllSeries(1);
-}));
+$('all-ftype')?.addEventListener('change', e => { allType = e.target.value; loadAllSeries(1); });
 
 $('all-sort')?.addEventListener('change', e => { allOrder = e.target.value; loadAllSeries(1); });
 $('all-q')?.addEventListener('input', e => {
