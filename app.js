@@ -3193,9 +3193,9 @@ window.addEventListener('appinstalled', () => {
     return { bookmarks, history, streak, chRead };
   }
   const RANKS = [
-    { r: 'E-Rank', min: 0 }, { r: 'D-Rank', min: 200 }, { r: 'C-Rank', min: 600 },
-    { r: 'B-Rank', min: 1500 }, { r: 'A-Rank', min: 3000 }, { r: 'S-Rank', min: 6000 },
-    { r: 'National Level', min: 12000 },
+    { r: 'E-Rank', min: 0 }, { r: 'D-Rank', min: 500 }, { r: 'C-Rank', min: 2000 },
+    { r: 'B-Rank', min: 5000 }, { r: 'A-Rank', min: 12000 }, { r: 'S-Rank', min: 25000 },
+    { r: 'National Level', min: 50000 },
   ];
   function auraInfo(st) {
     const pts = st.chRead * 10 + st.bookmarks.length * 5 + st.history.length * 2 + st.streak * 20;
@@ -3271,7 +3271,7 @@ window.addEventListener('appinstalled', () => {
       <div class="pf-head">
         <div class="pf-ava-wrap">${avatarHtml(80)}<button class="pf-ava-edit" id="pf-ava-edit" aria-label="Ubah avatar">${ico(P_PEN)}</button></div>
         <div class="pf-id">
-          <div class="pf-name">${esc(u.name || 'Pembaca')} <span class="pf-chip ${isOwner ? 'owner' : ''}">${isOwner ? 'OWNER' : esc(aura.rank === 'National Level' ? 'National Level' : aura.rank + '-Rank')}</span></div>
+          <div class="pf-name">${esc(u.name || 'Pembaca')} <span class="pf-chip ${isOwner ? 'owner' : ''}">${isOwner ? 'OWNER' : esc(aura.rank)}</span></div>
           <div class="pf-mail">${esc(u.email || '')}</div>
           <div class="pf-joined">${esc(fmtJoined(u.createdAt))}</div>
         </div>
@@ -3291,10 +3291,10 @@ window.addEventListener('appinstalled', () => {
       <div class="pf-aura-top">
         <span class="pf-aura-ic">${ico(P_SPARK)}</span>
         <span class="pf-aura-pts"><strong>${aura.pts}</strong> Aura</span>
-        <span class="pf-aura-rank">${esc(aura.rank === 'National Level' ? 'National Level' : 'Hunter ' + aura.rank + '-Rank')}</span>
+        <span class="pf-aura-rank">${esc(aura.rank === 'National Level' ? 'National Level' : 'Hunter ' + aura.rank)}</span>
       </div>
       <div class="pf-aura-bar"><div class="pf-aura-fill" style="width:${aura.pct}%"></div></div>
-      <div class="pf-aura-sub"><span>${aura.next ? `${aura.left} aura lagi buat naik ke ${esc(aura.next.r === 'National Level' ? 'National Level' : 'Hunter ' + aura.next.r + '-Rank')}` : 'Kamu sudah di peringkat tertinggi. Luar biasa!'}</span>${aura.next ? '<span class="pf-aura-chev">›</span>' : ''}</div>
+      <div class="pf-aura-sub"><span>${aura.next ? `${aura.left} aura lagi buat naik ke ${esc(aura.next.r === 'National Level' ? 'National Level' : 'Hunter ' + aura.next.r)}` : 'Kamu sudah di peringkat tertinggi. Luar biasa!'}</span>${aura.next ? '<span class="pf-aura-chev">›</span>' : ''}</div>
     </div>
     <div class="pf-sec-title">LENCANA</div>
     <div class="pf-badges">
