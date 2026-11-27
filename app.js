@@ -916,6 +916,8 @@ $('history-row')?.addEventListener('click', e => {
   if (c?.dataset.ch) openReader(c.dataset.ch, '');
 });
 
+let libFType = '';
+let libFSort = 'read';
 const LIB_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 function libReadDate(ts) {
   if (!ts) return '';
@@ -971,7 +973,17 @@ function renderLibrary() {
     return;
   }
   const muted = getNotifMuted();
-  grid.innerHTML = list.map(m => {
+  let view = list.slice();
+  if (libFType) view = view.filter(b => String(b.type || '').toLowerCase() === libFType.toLowerCase());
+  const hTime = s => { const h = getHistory().find(x => x.mangaSlug === s); return h ? h.time || 0 : 0; };
+  if (libFSort === 'az') view.sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')));
+  else if (libFSort === 'ch') view.sort((a, b) => (b.totalCh || 0) - (a.totalCh || 0));
+  else view.sort((a, b) => hTime(b.slug) - hTime(a.slug));
+  if (!view.length) {
+    grid.innerHTML = `<div class="sr-empty">Tidak ada komik ${esc(libFType)} di Pustaka kamu.</div>`;
+    return;
+  }
+  grid.innerHTML = view.map(m => {
     const hist = getHistory().find(x => x.mangaSlug === m.slug);
     const num = hist ? String(hist.chapterTitle || '').match(/[\d.]+/) : null;
     const cur = num ? parseFloat(num[0]) : 0;
@@ -2498,11 +2510,15 @@ $$('#lib-tabs .lib-tab').forEach(t => t.addEventListener('click', () => {
   t.classList.add('active');
   const tab = t.dataset.ltab;
   $('library-grid').classList.toggle('hidden', tab !== 'fav');
+  $('lib-filters')?.classList.toggle('hidden', tab !== 'fav');
   $('history-panel')?.classList.toggle('hidden', tab !== 'hist');
   $('offline-panel').classList.toggle('hidden', tab !== 'offline');
   if (tab === 'offline') renderOffline();
   if (tab === 'hist') renderLibHistory();
 }));
+
+$('lib-ftype')?.addEventListener('change', e => { libFType = e.target.value; renderLibrary(); });
+$('lib-fsort')?.addEventListener('change', e => { libFSort = e.target.value; renderLibrary(); });
 
 $('offline-list')?.addEventListener('click', async e => {
   const del = e.target.closest('[data-del]');

@@ -58,7 +58,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Outfit:wght@600;700;800;900&display=swap"
     rel="stylesheet" />
-  <link rel="stylesheet" href="/style.css?v=20261128nav2" />
+  <link rel="stylesheet" href="/style.css?v=20261128pustaka" />
 </head>
 
 <body class="no-select no-drag">
@@ -413,20 +413,25 @@
     <!-- LIBRARY (BOOKMARKS) -->
     <div id="pg-library" class="pg">
       <div class="pg-header">
-        <h1><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg> Library</h1>
-        <p>Koleksi komik yang Anda simpan & download untuk dibaca offline.</p>
-      </div>
-      <div id="kz-account" class="kz-account"></div>
-      <div class="stats-card" id="stats-card">
-        <div class="stat-box"><div class="stat-num" id="st-today">0</div><div class="stat-lbl">Chapter hari ini</div></div>
-        <div class="stat-box"><div class="stat-num" id="st-week">0</div><div class="stat-lbl">7 hari terakhir</div></div>
-        <div class="stat-box"><div class="stat-num" id="st-total">0</div><div class="stat-lbl">Total dibaca</div></div>
-        <div class="stat-box"><div class="stat-num" id="st-streak">0</div><div class="stat-lbl">Streak harian</div></div>
+        <h1><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg> Pustaka</h1>
       </div>
       <div class="lib-tabs" id="lib-tabs">
         <button class="lib-tab active" data-ltab="fav"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg> Bookmark <span class="lib-cnt" id="lib-cnt-fav"></span></button>
         <button class="lib-tab" data-ltab="hist"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg> Riwayat <span class="lib-cnt" id="lib-cnt-hist"></span></button>
         <button class="lib-tab" data-ltab="offline"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg> Offline <span id="lib-off-count"></span></button>
+      </div>
+      <div class="lib-filters" id="lib-filters">
+        <select id="lib-ftype" class="lib-sel" aria-label="Filter tipe">
+          <option value="">Semua</option>
+          <option value="Manhwa">Manhwa</option>
+          <option value="Manga">Manga</option>
+          <option value="Manhua">Manhua</option>
+        </select>
+        <select id="lib-fsort" class="lib-sel" aria-label="Urutan">
+          <option value="read">Terakhir dibaca</option>
+          <option value="az">Judul A–Z</option>
+          <option value="ch">Chapter terbanyak</option>
+        </select>
       </div>
       <div class="lib-list" id="library-grid">
         <!-- Bookmark rows rendered here -->
@@ -445,6 +450,7 @@
         </div>
         <div id="offline-list"></div>
       </div>
+      <div id="kz-account" class="kz-account"></div>
     </div>
 
     <!-- PROFIL -->
@@ -734,7 +740,7 @@
       });
     }
   </script>
-  <script src="/app.js?v=20261128nav2"></script>
+  <script src="/app.js?v=20261128pustaka"></script>
 </body>
 
 </html>

@@ -5480,3 +5480,12 @@ body.in-reader .reader-floatnav.rfn-hidden {
 .bnav-i.active::after { content: ''; position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); width: 20px; height: 3px; border-radius: 99px; background: #FFB400; }
 .bnav-i.active span { font-weight: 800; }
 .pf-no-badge { font-size: .88rem; opacity: .55; padding: .4rem 0 .2rem; }
+
+/* ─── PUSTAKA POLISH ALA SHINIGAMI (2026-11-28) ─── */
+.lib-tab.active { background: linear-gradient(135deg, #FFC21A, #FF9E00); border-color: transparent; color: #1a1200; }
+.lib-tab.active .ic { color: #1a1200; }
+.lib-tab.active .lib-cnt { opacity: .65; }
+.lib-filters { display: flex; gap: .6rem; margin-bottom: 1rem; }
+.lib-sel { background: var(--bg4, #1d1b18); color: inherit; border: 1px solid var(--border2, rgba(255,255,255,.11)); border-radius: 11px; padding: .6rem .8rem; font-weight: 600; font-size: .9rem; cursor: pointer; font-family: inherit; }
+.lb-prog { height: 5px; border-radius: 99px; }
+.kz-account { margin-top: 1.4rem; }
