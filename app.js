@@ -3260,7 +3260,12 @@ window.addEventListener('appinstalled', () => {
       return;
     }
     const u = auth.user;
-    const aura = auraInfo(st);
+    const isOwner = (u.email || '').toLowerCase() === 'dknimelol@gmail.com';
+    const aura = isOwner ? { pts: 'MAX', rank: 'National Level', next: null, pct: 100, left: 0 } : auraInfo(st);
+    const SPECIAL_BADGES = [
+      { name: 'Owner', desc: 'Pemilik KomikZone', g: ['#f59e0b', '#dc2626'], icon: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1 1 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>' },
+      { name: 'King', desc: 'Raja KomikZone', g: ['#fbbf24', '#b45309'], icon: '<path d="M11.56 3.27a.5.5 0 0 1 .88 0l2.95 5.24a1 1 0 0 0 1.52.28l3.5-3.18a.5.5 0 0 1 .84.54l-1.83 9.55a2 2 0 0 1-1.97 1.63H6.55a2 2 0 0 1-1.97-1.63L2.75 6.15a.5.5 0 0 1 .84-.54l3.5 3.18a1 1 0 0 0 1.52-.28z"/><path d="M5 21h14"/>' },
+    ];
     root.innerHTML = `
     <div class="pf-hero">
       <div class="pf-head">
@@ -3293,8 +3298,8 @@ window.addEventListener('appinstalled', () => {
     </div>
     <div class="pf-sec-title">LENCANA</div>
     <div class="pf-badges">
-      ${(() => { const earned = BADGES.filter(b => b.test(st)); return earned.length
-        ? earned.map(b => `<div class="pf-badge got" title="${esc(b.desc)}"><span class="pf-badge-ic" style="background:linear-gradient(135deg,${b.g[0]},${b.g[1]})">${ico(b.icon)}</span><span class="pf-badge-name">${esc(b.name)}</span></div>`).join('')
+      ${(() => { const earned = isOwner ? BADGES : BADGES.filter(b => b.test(st)); const all = [...(isOwner ? SPECIAL_BADGES : []), ...earned]; return all.length
+        ? all.map(b => `<div class="pf-badge got" title="${esc(b.desc)}"><span class="pf-badge-ic" style="background:linear-gradient(135deg,${b.g[0]},${b.g[1]})">${ico(b.icon)}</span><span class="pf-badge-name">${esc(b.name)}</span></div>`).join('')
         : `<div class="pf-no-badge">Belum ada lencana — mulai baca buat dapetin lencanamu</div>`; })()}
     </div>
     <div class="pf-tabs">
