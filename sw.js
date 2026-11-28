@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kz-cache-v39';
+const CACHE_NAME = 'kz-cache-v40';
 const urlsToCache = [
   '/',
   '/index.html',
