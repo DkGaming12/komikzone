@@ -3336,7 +3336,7 @@ window.addEventListener('appinstalled', () => {
       <div class="pf-stat"><div class="pf-stat-num gold">${st.chRead}</div><div class="pf-stat-lbl">Chapter</div></div>
       <div class="pf-stat"><div class="pf-stat-num gold">${st.streak}</div><div class="pf-stat-lbl">Streak</div></div>
     </div>
-    <div class="pf-aura" id="pf-aura-card" title="Lihat Aura & Lencana">
+    <div class="pf-aura${aura.rank === 'National Level' ? ' max' : ''}" id="pf-aura-card" title="Lihat Aura & Lencana">
       <span class="pf-aura-star"><svg viewBox="0 0 24 24" fill="#FFB400" aria-hidden="true"><path d="M12 0l2.6 9.4L24 12l-9.4 2.6L12 24l-2.6-9.4L0 12l9.4-2.6z"/></svg></span>
       <div class="pf-aura-main">
         <div class="pf-aura-top">

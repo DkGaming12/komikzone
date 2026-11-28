@@ -5627,3 +5627,22 @@ body.in-reader .reader-floatnav.rfn-hidden {
 .pf-badge-name { font-size: .8rem; }
 .st-badge-ic { width: 38px; height: 38px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; color: #fff; flex: none; }
 .st-badge-ic .ic { width: 21px; height: 21px; }
+
+/* ─── LENCANA SIMETRIS EKSKLUSIF + AURA MAX PREMIUM ─── */
+.pf-badges { display: grid; grid-template-columns: 1fr 1fr; gap: .55rem; }
+.pf-badge { width: 100%; height: 36px; justify-content: center; padding: 0 .6rem; background: linear-gradient(180deg, #1e1e23, #141417); border: 1px solid #2b2b32; box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 2px 8px rgba(0,0,0,.25); }
+.pf-badge-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 719px) { .pf-badge:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media (min-width: 720px) { .pf-badges { grid-template-columns: repeat(3, 1fr); } .pf-badge:last-child:nth-child(3n+1) { grid-column: 1 / -1; } }
+.pf-aura.max { position: relative; overflow: hidden; border: 1px solid rgba(255, 180, 0, .35); box-shadow: 0 0 26px rgba(255, 180, 0, .13); }
+.pf-aura.max::before { content: ''; position: absolute; inset: -130% -60%; background: conic-gradient(from 0deg, transparent 0deg, transparent 252deg, rgba(255, 180, 0, .55) 300deg, #fff6d8 324deg, rgba(255, 180, 0, .55) 348deg, transparent 360deg); animation: auraSpin 4.2s linear infinite; z-index: 0; }
+@keyframes auraSpin { to { transform: rotate(360deg); } }
+.pf-aura.max::after { content: ''; position: absolute; inset: 1.5px; border-radius: 15px; background: linear-gradient(155deg, #1a1307, #100d07 60%, #151005); z-index: 0; }
+.pf-aura.max > * { position: relative; z-index: 1; }
+.pf-aura.max .pf-aura-pts strong { background: linear-gradient(92deg, #ffe9a8, #FFB400 55%, #ff8a00); -webkit-background-clip: text; background-clip: text; color: transparent; letter-spacing: .04em; }
+.pf-aura.max .pf-aura-rank { background: linear-gradient(92deg, #FFC21A, #FF9E00); color: #1a1200; padding: .3rem .75rem; border-radius: 999px; font-size: .82rem; box-shadow: 0 2px 10px rgba(255, 158, 0, .35); }
+.pf-aura.max .pf-aura-star { animation: auraStarPulse 2.6s ease-in-out infinite alternate; filter: drop-shadow(0 0 7px rgba(255, 180, 0, .6)); }
+@keyframes auraStarPulse { from { transform: scale(1); } to { transform: scale(1.12); } }
+.pf-aura.max .pf-aura-fill { background: linear-gradient(90deg, #FFB400, #ffe9a8, #FFB400); background-size: 200% 100%; animation: auraBarShine 2.8s linear infinite; }
+@keyframes auraBarShine { from { background-position: 0% 0; } to { background-position: 200% 0; } }
+.pf-aura.max .pf-aura-chev { color: #FFB400; opacity: 1; }
