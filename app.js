@@ -3256,6 +3256,10 @@ window.addEventListener('appinstalled', () => {
     { id: 'entM', group: 'Spesial', name: 'Manga Enthusiast', desc: '60% bookmarkmu Manga (min. 5)', tier: 'Common', g: ['#f87171', '#dc2626'], icon: IC_BM, test: c => typeShare(c, 'Manga') },
     { id: 'entH', group: 'Spesial', name: 'Manhua Enthusiast', desc: '60% bookmarkmu Manhua (min. 5)', tier: 'Common', g: ['#4ade80', '#16a34a'], icon: IC_BM, test: c => typeShare(c, 'Manhua') },
   ];
+  const SPECIAL_BADGES = [
+    { id: 'owner', name: 'Owner', desc: 'Pemilik KomikZone', g: ['#f59e0b', '#dc2626'], icon: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1 1 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>' },
+    { id: 'king', name: 'King', desc: 'Raja KomikZone', g: ['#fbbf24', '#b45309'], icon: '<path d="M11.56 3.27a.5.5 0 0 1 .88 0l2.95 5.24a1 1 0 0 0 1.52.28l3.5-3.18a.5.5 0 0 1 .84.54l-1.83 9.55a2 2 0 0 1-1.97 1.63H6.55a2 2 0 0 1-1.97-1.63L2.75 6.15a.5.5 0 0 1 .84-.54l3.5 3.18a1 1 0 0 0 1.52-.28z"/><path d="M5 21h14"/>' },
+  ];
 
   let pfTab = 'bookmark';
   function pfRow(img, title, sub, slug) {
@@ -3311,10 +3315,6 @@ window.addEventListener('appinstalled', () => {
     const isOwner = (u.email || '').toLowerCase() === 'dknimelol@gmail.com';
     const aura = isOwner ? { pts: 'MAX', rank: 'National Level', next: null, pct: 100, left: 0 } : auraInfo(st);
     const bctx = { ...st, pts: auraInfo(st).pts };
-    const SPECIAL_BADGES = [
-      { id: 'owner', name: 'Owner', desc: 'Pemilik KomikZone', g: ['#f59e0b', '#dc2626'], icon: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1 1 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>' },
-      { id: 'king', name: 'King', desc: 'Raja KomikZone', g: ['#fbbf24', '#b45309'], icon: '<path d="M11.56 3.27a.5.5 0 0 1 .88 0l2.95 5.24a1 1 0 0 0 1.52.28l3.5-3.18a.5.5 0 0 1 .84.54l-1.83 9.55a2 2 0 0 1-1.97 1.63H6.55a2 2 0 0 1-1.97-1.63L2.75 6.15a.5.5 0 0 1 .84-.54l3.5 3.18a1 1 0 0 0 1.52-.28z"/><path d="M5 21h14"/>' },
-    ];
     const handle = '@' + String(u.email || 'pembaca').split('@')[0];
     root.innerHTML = `
     <div class="pf-banner"><button class="pf-banner-edit" id="pf-banner-edit" aria-label="Ubah avatar">${ico(P_PEN)}</button></div>
