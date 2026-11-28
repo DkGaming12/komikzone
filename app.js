@@ -3697,3 +3697,10 @@ window.addEventListener('appinstalled', () => {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
+
+/* Render halaman profil/pengaturan/aura bila dimuat LANGSUNG dari URL:
+   routeFromPath() berjalan sebelum modul profil terdefinisi, sehingga
+   render awal terlewati dan halamannya kosong — jalankan render di sini,
+   setelah semua modul siap. */
+if (curPg === 'profile' || curPg === 'settings') window.__kzRenderProfile?.();
+if (curPg === 'aura') window.__kzRenderAura?.();
