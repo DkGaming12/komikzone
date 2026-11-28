@@ -3347,7 +3347,7 @@ window.addEventListener('appinstalled', () => {
         <div class="pf-aura-sub"><span>${aura.next ? `${aura.left} aura lagi buat naik ke ${esc(aura.next.r === 'National Level' ? 'National Level' : 'Hunter ' + aura.next.r)}` : 'Kamu sudah di peringkat tertinggi. Luar biasa!'}</span><span class="pf-aura-chev">›</span></div>
       </div>
     </div>
-    ${(() => { const byId = {}; ALL_BADGES().forEach(b => byId[b.id] = b); const list = shownBadgeIds(isOwner, bctx).map(id => byId[id]).filter(Boolean).map(b => { const sp = b.id === 'owner' || b.id === 'king'; return { ...b, tile: sp ? b.g : (TIER_BOX[b.tier] || b.g), dark: sp ? false : !!TIER_DARK_GLYPH[b.tier] }; }); if (!list.length) return ''; return `<div class="pf-sec-title">LENCANA</div><div class="pf-badges">${list.map(b => `<div class="pf-badge got" title="${esc(b.desc)}"><span class="pf-badge-ic" style="background:linear-gradient(135deg,${b.tile[0]},${b.tile[1]})${b.dark ? ';color:#171205' : ''}">${badgeArt(b)}</span><span class="pf-badge-name">${esc(b.name)}</span></div>`).join('')}</div>`; })()}
+    ${(() => { const byId = {}; ALL_BADGES().forEach(b => byId[b.id] = b); const list = shownBadgeIds(isOwner, bctx).map(id => byId[id]).filter(Boolean).map(b => { const sp = b.id === 'owner' || b.id === 'king'; return { ...b, tile: sp ? b.g : (TIER_BOX[b.tier] || b.g), dark: sp ? false : !!TIER_DARK_GLYPH[b.tier] }; }); if (!list.length) return ''; return `<div class="pf-sec-title">LENCANA</div><div class="pf-badges">${list.map(b => `<div class="pf-badge got t-${(b.tier || 'special').toLowerCase()}" title="${esc(b.desc)}"><span class="pf-badge-ic" style="background:linear-gradient(135deg,${b.tile[0]},${b.tile[1]})${b.dark ? ';color:#171205' : ''}">${badgeArt(b)}</span><span class="pf-badge-name">${esc(b.name)}</span></div>`).join('')}</div>`; })()}
     <div class="pf-tabs">
       <button class="pf-tab ${pfTab === 'bookmark' ? 'active' : ''}" data-pftab="bookmark">Bookmark</button>
       <button class="pf-tab ${pfTab === 'riwayat' ? 'active' : ''}" data-pftab="riwayat">Riwayat</button>
@@ -3575,21 +3575,22 @@ window.addEventListener('appinstalled', () => {
     }));
   }
   /* ─── Seni vektor lencana (digambar khusus) + aturan tampil ─── */
-  const wingedTarget = (letter) => `<path fill-opacity=".35" d="M5.2 8.2 2.2 6.4l1.2 2.4-1.3 1.3 3.2 2a10.5 10.5 0 0 1-.1-3.9z"/><path fill-opacity=".35" d="M18.8 8.2l3-1.8-1.2 2.4 1.3 1.3-3.2 2a10.5 10.5 0 0 0 .1-3.9z"/><path fill-rule="evenodd" d="M12 5.2a6.8 6.8 0 1 0 0 13.6 6.8 6.8 0 0 0 0-13.6zm0 2.3a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z"/><text x="12" y="15.4" text-anchor="middle" font-size="7.5" font-weight="800">${letter}</text>`;
-  const bookArt = (num, star) => `<path fill-opacity=".35" d="M12 5.8C10.2 4.4 7.6 3.9 4.5 4.3v13.9c3.1-.4 5.7.1 7.5 1.5 1.8-1.4 4.4-1.9 7.5-1.5V4.3c-3.1-.4-5.7.1-7.5 1.5z"/><path fill-opacity=".5" d="M11.55 5.8h.9v13.9h-.9z"/>${num ? `<text x="15.8" y="14.4" text-anchor="middle" font-size="6.8" font-weight="800">${num}</text>` : ''}${star ? '<path d="M15.8 8.4l.95 1.95 2.15.3-1.55 1.5.35 2.15-1.9-1-1.9 1 .35-2.15-1.55-1.5 2.15-.3z"/>' : ''}`;
-  const compassArt = (letter) => `<path d="M12 2.5l2.3 7.2 7.2 2.3-7.2 2.3L12 21.5l-2.3-7.2L2.5 12l7.2-2.3z"/><path fill-opacity=".4" d="M12 7.2l1.3 3.5 3.5 1.3-3.5 1.3L12 16.8l-1.3-3.5L7.2 12l3.5-1.3z"/><text x="12" y="14.4" text-anchor="middle" font-size="5.8" font-weight="800">${letter}</text>`;
+  const bigLetter = (t, size) => `<text x="12" y="${12 + size * 0.36}" text-anchor="middle" font-size="${size}" font-weight="900">${t}</text>`;
+  const wingedTarget = (letter) => bigLetter(letter, 13.5);
+  const bookArt = (num, star) => num ? bigLetter(num, num.length > 2 ? 9.5 : 11) : `<path d="M12 6.2C10.1 4.7 7.5 4.1 4.3 4.5v13.8c3.2-.4 5.8.2 7.7 1.7 1.9-1.5 4.5-2.1 7.7-1.7V4.5c-3.2-.4-5.8.2-7.7 1.7z"/><path fill-opacity=".45" d="M11.5 6.2h1v13.8h-1z"/>${star ? '<path d="M15.9 8.6l.85 1.75 1.95.3-1.4 1.35.3 1.95-1.7-.95-1.7.95.3-1.95-1.4-1.35 1.95-.3z"/>' : ''}`;
+  const compassArt = (letter) => bigLetter(letter, 13.5);
   const BADGE_ART = {
     'hE': wingedTarget('E'), 'hD': wingedTarget('D'), 'hC': wingedTarget('C'), 'hB': wingedTarget('B'), 'hA': wingedTarget('A'), 'hS': wingedTarget('S'),
     'l5': bookArt('V'), 'l4': bookArt('IV'), 'l3': bookArt('III'), 'l2': bookArt('II'), 'l1': bookArt('I'),
     'aF': compassArt('F'), 'aC': compassArt('C'), 'aB': compassArt('B'), 'aA': compassArt('A'), 'aS': compassArt('S'),
-    'p100': '<path fill-opacity=".3" d="M7.5 3.5H19v14H7.5A1.5 1.5 0 0 0 6 19V5A1.5 1.5 0 0 1 7.5 3.5z"/><path fill-opacity=".55" d="M5 5.8A1.3 1.3 0 0 1 6.3 4.5h.4v13.4h-.4A1.3 1.3 0 0 0 5 19.2z"/><path d="M10 8h5.5M10 11h5.5M10 14h3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/>',
-    'p500': '<path d="M12 4.2l1.95 3.95 4.35.6-3.15 3.05.75 4.3L12 14.05l-3.9 2.05.75-4.3-3.15-3.05 4.35-.6z"/><path d="M5.4 19.6A9.2 9.2 0 0 1 3.5 9.6M18.6 19.6a9.2 9.2 0 0 0 1.9-10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"/><circle cx="5" cy="16.4" r="1.15" fill-opacity=".55"/><circle cx="19" cy="16.4" r="1.15" fill-opacity=".55"/><circle cx="4.1" cy="12.7" r="1.15" fill-opacity=".55"/><circle cx="19.9" cy="12.7" r="1.15" fill-opacity=".55"/>',
-    'aw': '<g stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"><path d="M12 2.8v2.8M4.7 5.5l2 2M19.3 5.5l-2 2M2.8 12h2.8M18.4 12h2.8"/></g><path d="M6.8 15.8a5.2 5.2 0 0 1 10.4 0z"/><path d="M4 19.4h16M6.5 21.6h11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/>',
-    'ib': '<g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"><path d="M12 3.5v17M5.1 7.7l13.8 8.6M18.9 7.7L5.1 16.3M12 3.5 10 5.5M12 3.5l2 2M12 20.5l-2-2M12 20.5l2-2"/></g><circle cx="12" cy="12" r="2.1"/>',
+    'p100': '<path d="M12 6.2C10.1 4.7 7.5 4.1 4.3 4.5v13.8c3.2-.4 5.8.2 7.7 1.7 1.9-1.5 4.5-2.1 7.7-1.7V4.5c-3.2-.4-5.8.2-7.7 1.7z"/><path fill-opacity=".45" d="M11.5 6.2h1v13.8h-1z"/>',
+    'p500': '<path d="M12 3.6l2.5 5.1 5.6.8-4.05 3.95.95 5.6L12 16.4l-5 2.65.95-5.6L3.9 9.5l5.6-.8z"/>',
+    'aw': '<circle cx="12" cy="12" r="4.4"/><g stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 2.6v2.5M12 18.9v2.5M2.6 12h2.5M18.9 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></g>',
+    'ib': '<g stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3.4v17.2M5 7.9l14 8.2M19 7.9L5 16.1"/></g><circle cx="12" cy="12" r="2.2"/>',
     'aktif': '<path d="M12 2.8s5.9 4.9 5.9 9.9a5.9 5.9 0 0 1-11.8 0c0-1.9.8-3.3 1.9-4.6.5 1 1.2 1.8 2.2 2.2-.2-2.9.5-6.1 1.8-8.5z"/><path fill-opacity=".45" d="M12 12.6c1.15 1.25 2 2.3 2 3.55a2 2 0 1 1-4 0c0-1.25.85-2.3 2-3.55z"/>',
     'entW': '<rect x="7" y="2.8" width="10" height="18.4" rx="2.6" fill-opacity=".35"/><path d="M12 7.6l2.6 2.9h-1.8v4.2h-1.6v-4.2H9.4z"/><circle cx="12" cy="18.4" r="1.05"/>',
     'entM': bookArt('', true),
-    'entH': '<path fill-opacity=".4" d="M12 20.6 4.1 9.6a9.6 9.6 0 0 1 15.8 0z"/><g stroke="currentColor" stroke-width="1.3" fill="none"><path d="M12 20.6 6.7 8.3M12 20.6V6.7M12 20.6l5.3-12.3"/></g><circle cx="12" cy="20.4" r="1.35"/>',
+    'entH': '<rect x="6.6" y="3" width="10.8" height="18" rx="2.4" fill-opacity=".4"/><path d="M9.4 8.6h5.2M9.4 12h5.2M9.4 15.4h3.4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" fill="none"/>',
     'owner': '<path fill-rule="evenodd" d="M12 2.8l7.5 2.7v6c0 4.8-3.2 8-7.5 9.7-4.3-1.7-7.5-4.9-7.5-9.7v-6zm0 5l1.55 3.1 3.4.5-2.45 2.4.55 3.4-3.05-1.6-3.05 1.6.55-3.4-2.45-2.4 3.4-.5z"/>',
     'king': '<path fill-rule="evenodd" d="M3.2 8.2l4.1 3.4L12 5.4l4.7 6.2 4.1-3.4-1.7 9.3H4.9zm8.8 3.3a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5zM6.9 12.5a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zm10.2 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"/><path d="M4.9 19.5h14.2v1.9H4.9z"/>',
   };

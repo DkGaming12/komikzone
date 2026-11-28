@@ -5646,3 +5646,15 @@ body.in-reader .reader-floatnav.rfn-hidden {
 .pf-aura.max .pf-aura-fill { background: linear-gradient(90deg, #FFB400, #ffe9a8, #FFB400); background-size: 200% 100%; animation: auraBarShine 2.8s linear infinite; }
 @keyframes auraBarShine { from { background-position: 0% 0; } to { background-position: 200% 0; } }
 .pf-aura.max .pf-aura-chev { color: #FFB400; opacity: 1; }
+
+/* ─── LENCANA: EFEK CAHAYA CHIP + GLOW TIER ─── */
+.pf-badge { position: relative; overflow: hidden; }
+.pf-badge::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 32%, rgba(255,255,255,.13) 50%, transparent 68%); transform: translateX(-130%); animation: badgeShine 6.5s ease-in-out infinite; pointer-events: none; }
+.pf-badge:nth-child(2n)::after { animation-delay: 1.3s; }
+.pf-badge:nth-child(3n)::after { animation-delay: 2.6s; }
+.pf-badge:nth-child(4n)::after { animation-delay: 3.9s; }
+.pf-badge:nth-child(5n)::after { animation-delay: 5.2s; }
+@keyframes badgeShine { 0%, 55% { transform: translateX(-130%); } 78%, 100% { transform: translateX(130%); } }
+.pf-badge.t-epic .pf-badge-ic { box-shadow: 0 0 10px rgba(245, 158, 11, .55); }
+.pf-badge.t-legendary .pf-badge-ic { box-shadow: 0 0 10px rgba(255, 255, 255, .5); animation: auPulseW 3.4s ease-in-out infinite alternate; }
+.pf-badge.t-special .pf-badge-ic { box-shadow: 0 0 10px rgba(255, 170, 0, .5); }
