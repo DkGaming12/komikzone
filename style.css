@@ -5658,3 +5658,9 @@ body.in-reader .reader-floatnav.rfn-hidden {
 .pf-badge.t-epic .pf-badge-ic { box-shadow: 0 0 10px rgba(245, 158, 11, .55); }
 .pf-badge.t-legendary .pf-badge-ic { box-shadow: 0 0 10px rgba(255, 255, 255, .5); animation: auPulseW 3.4s ease-in-out infinite alternate; }
 .pf-badge.t-special .pf-badge-ic { box-shadow: 0 0 10px rgba(255, 170, 0, .5); }
+
+/* ─── LENCANA: GLYPH BESAR JELAS + KOLOM IKON LURUS ─── */
+.pf-badge { height: 38px; justify-content: flex-start; padding: 0 .95rem; gap: .6rem; }
+.pf-badge-ic { width: 24px; height: 24px; border-radius: 7px; }
+.pf-badge-ic .ic { width: 17px; height: 17px; }
+.pf-badge-name { font-size: .88rem; }

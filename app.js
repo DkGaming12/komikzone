@@ -3576,9 +3576,9 @@ window.addEventListener('appinstalled', () => {
   }
   /* ─── Seni vektor lencana (digambar khusus) + aturan tampil ─── */
   const bigLetter = (t, size) => `<text x="12" y="${12 + size * 0.36}" text-anchor="middle" font-size="${size}" font-weight="900">${t}</text>`;
-  const wingedTarget = (letter) => bigLetter(letter, 13.5);
-  const bookArt = (num, star) => num ? bigLetter(num, num.length > 2 ? 9.5 : 11) : `<path d="M12 6.2C10.1 4.7 7.5 4.1 4.3 4.5v13.8c3.2-.4 5.8.2 7.7 1.7 1.9-1.5 4.5-2.1 7.7-1.7V4.5c-3.2-.4-5.8.2-7.7 1.7z"/><path fill-opacity=".45" d="M11.5 6.2h1v13.8h-1z"/>${star ? '<path d="M15.9 8.6l.85 1.75 1.95.3-1.4 1.35.3 1.95-1.7-.95-1.7.95.3-1.95-1.4-1.35 1.95-.3z"/>' : ''}`;
-  const compassArt = (letter) => bigLetter(letter, 13.5);
+  const wingedTarget = (letter) => bigLetter(letter, 15);
+  const bookArt = (num, star) => num ? bigLetter(num, num.length > 2 ? 11 : 12.5) : `<path d="M12 6.2C10.1 4.7 7.5 4.1 4.3 4.5v13.8c3.2-.4 5.8.2 7.7 1.7 1.9-1.5 4.5-2.1 7.7-1.7V4.5c-3.2-.4-5.8.2-7.7 1.7z"/><path fill-opacity=".45" d="M11.5 6.2h1v13.8h-1z"/>${star ? '<path d="M15.9 8.6l.85 1.75 1.95.3-1.4 1.35.3 1.95-1.7-.95-1.7.95.3-1.95-1.4-1.35 1.95-.3z"/>' : ''}`;
+  const compassArt = (letter) => bigLetter(letter, 15);
   const BADGE_ART = {
     'hE': wingedTarget('E'), 'hD': wingedTarget('D'), 'hC': wingedTarget('C'), 'hB': wingedTarget('B'), 'hA': wingedTarget('A'), 'hS': wingedTarget('S'),
     'l5': bookArt('V'), 'l4': bookArt('IV'), 'l3': bookArt('III'), 'l2': bookArt('II'), 'l1': bookArt('I'),
