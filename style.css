@@ -5618,3 +5618,12 @@ body.in-reader .reader-floatnav.rfn-hidden {
 .au-dlg-tier { font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; margin-top: .15rem; }
 .au-dlg-status { font-size: .85rem; opacity: .65; margin-top: .35rem; }
 .au-dlg-desc { font-size: .92rem; opacity: .8; margin: .6rem 0 1rem; }
+
+/* ─── LENCANA: UKURAN CHIP DIPERKECIL PERSIS + PENGATURAN LENCANA ─── */
+.pf-badges { gap: .45rem; }
+.pf-badge { height: 30px; padding: 0 .8rem 0 .35rem; gap: .5rem; border-radius: 999px; }
+.pf-badge-ic { width: 20px; height: 20px; border-radius: 6px; }
+.pf-badge-ic .ic { width: 12px; height: 12px; }
+.pf-badge-name { font-size: .8rem; }
+.st-badge-ic { width: 38px; height: 38px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; color: #fff; flex: none; }
+.st-badge-ic .ic { width: 21px; height: 21px; }

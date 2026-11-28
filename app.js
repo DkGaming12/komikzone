@@ -2911,7 +2911,7 @@ window.addEventListener('appinstalled', () => {
    Tamu tetap lokal seperti biasa. Token sesi disimpan di kz_auth.
 ───────────────────────────────────────────────────── */
 (function () {
-  const SYNC_KEYS = ['kz_bookmarks', 'kz_history', 'kz_read_stats', 'kz_ch_read', 'kz_notif_seen', 'kz_notif_mute', 'kz_avatar'];
+  const SYNC_KEYS = ['kz_bookmarks', 'kz_history', 'kz_read_stats', 'kz_ch_read', 'kz_notif_seen', 'kz_notif_mute', 'kz_avatar', 'kz_badge_pick'];
   const rawSet = localStorage.setItem.bind(localStorage);
   const rawRemove = localStorage.removeItem.bind(localStorage);
   const rawGet = localStorage.getItem.bind(localStorage);
@@ -3347,7 +3347,7 @@ window.addEventListener('appinstalled', () => {
         <div class="pf-aura-sub"><span>${aura.next ? `${aura.left} aura lagi buat naik ke ${esc(aura.next.r === 'National Level' ? 'National Level' : 'Hunter ' + aura.next.r)}` : 'Kamu sudah di peringkat tertinggi. Luar biasa!'}</span><span class="pf-aura-chev">›</span></div>
       </div>
     </div>
-    ${(() => { const earned = isOwner ? BADGES : BADGES.filter(b => b.test(bctx)); const all = [...(isOwner ? SPECIAL_BADGES.map(b => ({ ...b, tile: b.g, dark: false })) : []), ...earned.map(b => ({ ...b, tile: TIER_BOX[b.tier], dark: !!TIER_DARK_GLYPH[b.tier] }))]; if (!all.length) return ''; return `<div class="pf-sec-title">LENCANA</div><div class="pf-badges">${all.map(b => `<div class="pf-badge got" title="${esc(b.desc)}"><span class="pf-badge-ic" style="background:linear-gradient(135deg,${b.tile[0]},${b.tile[1]})${b.dark ? ';color:#171205' : ''}">${ico(b.icon)}</span><span class="pf-badge-name">${esc(b.name)}</span></div>`).join('')}</div>`; })()}
+    ${(() => { const byId = {}; ALL_BADGES().forEach(b => byId[b.id] = b); const list = shownBadgeIds(isOwner, bctx).map(id => byId[id]).filter(Boolean).map(b => { const sp = b.id === 'owner' || b.id === 'king'; return { ...b, tile: sp ? b.g : TIER_BOX[b.tier], dark: sp ? false : !!TIER_DARK_GLYPH[b.tier] }; }); if (!list.length) return ''; return `<div class="pf-sec-title">LENCANA</div><div class="pf-badges">${list.map(b => `<div class="pf-badge got" title="${esc(b.desc)}"><span class="pf-badge-ic" style="background:linear-gradient(135deg,${b.tile[0]},${b.tile[1]})${b.dark ? ';color:#171205' : ''}">${badgeArt(b)}</span><span class="pf-badge-name">${esc(b.name)}</span></div>`).join('')}</div>`; })()}
     <div class="pf-tabs">
       <button class="pf-tab ${pfTab === 'bookmark' ? 'active' : ''}" data-pftab="bookmark">Bookmark</button>
       <button class="pf-tab ${pfTab === 'riwayat' ? 'active' : ''}" data-pftab="riwayat">Riwayat</button>
@@ -3462,6 +3462,7 @@ window.addEventListener('appinstalled', () => {
     { id: 'akun', title: 'Akun', sub: 'Nama, email, dan foto profil', icon: P_USER },
     { id: 'baca', title: 'Baca', sub: 'Lanjut otomatis, hemat data, dan kecerahan', icon: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>' },
     { id: 'notif', title: 'Notifikasi', sub: 'Chapter baru dari komik favorit', icon: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>' },
+    { id: 'lencana', title: 'Lencana', sub: 'Pilih lencana yang tampil di profil', icon: '<circle cx="12" cy="9" r="6"/><path d="M8.5 14 7 22l5-3 5 3-1.5-8"/>' },
     { id: 'privasi', title: 'Privasi', sub: 'Kebijakan privasi KomikZone', icon: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>' },
     { id: 'selera', title: 'Selera baca', sub: 'Genre favorit buat rekomendasi kamu', icon: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7z"/>' },
     { id: 'tentang', title: 'Tentang', sub: 'Versi aplikasi dan pembuat', icon: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>' },
@@ -3506,7 +3507,12 @@ window.addEventListener('appinstalled', () => {
       <div class="st-chips">${GENRES_DEFAULT.map(g => `<button class="st-chip ${taste.includes(g.name) ? 'on' : ''}" data-genre="${esc(g.name)}">${esc(g.name)}</button>`).join('')}</div>
       <p class="st-note" id="st-taste-count">${taste.length} genre dipilih</p>`;
     const tentangBody = '<p class="st-note">KomikZone — baca manga, manhwa & manhua online gratis.<br>Dibuat oleh: Didi Purnomo, Mahasiswa Informatika, UIN K.H. Abdurrahman Wahid Pekalongan.</p>';
-    const bodies = { akun: akunBody, baca: bacaBody, notif: notifBody, privasi: privasiBody, selera: seleraBody, tentang: tentangBody };
+    const stNow = pfStats(); const ownerNow = !!(u && u.email === 'dknimelol@gmail.com'); const bctxNow = { ...stNow, pts: auraInfo(stNow).pts };
+    const earnedList = [...(ownerNow ? SPECIAL_BADGES : []), ...earnedBadges(ownerNow, bctxNow)];
+    const shownSet = new Set(shownBadgeIds(ownerNow, bctxNow));
+    const lencanaBody = earnedList.length ? '<p class="st-note">Nyalakan lencana yang mau ditampilkan di profilmu — yang mati disembunyikan. Tanpa diatur, otomatis yang tampil cuma peringkat tertinggi dari tiap seri.</p>' + earnedList.map(b => { const sp = b.id === 'owner' || b.id === 'king'; const box = sp ? b.g : TIER_BOX[b.tier]; return `<div class="st-item"><span class="st-badge-ic" style="background:linear-gradient(135deg,${box[0]},${box[1]})${!sp && TIER_DARK_GLYPH[b.tier] ? ';color:#171205' : ''}">${badgeArt(b)}</span><div class="st-item-main"><div class="st-item-title">${esc(b.name)}</div><div class="st-item-sub">${esc(sp ? 'Spesial' : b.tier)} · ${esc(b.desc)}</div></div><button class="st-switch ${shownSet.has(b.id) ? 'on' : ''}" data-badgepick="${b.id}" role="switch" aria-checked="${shownSet.has(b.id)}"><span></span></button></div>`; }).join('') + '<button class="pf-btn ghost" id="st-badge-auto">Otomatis: tampilkan yang tertinggi</button>'
+      : '<p class="st-note">Belum ada lencana yang diraih. Baca komik buat dapetin lencanamu!</p>';
+    const bodies = { akun: akunBody, baca: bacaBody, notif: notifBody, privasi: privasiBody, selera: seleraBody, tentang: tentangBody, lencana: lencanaBody };
     root.innerHTML = `
       <div class="st-sub-head"><button class="pf-back" id="st-back" aria-label="Kembali">${ico('<path d="m15 18-6-6 6-6"/>')}</button><div><div class="st-sub-title">${esc(meta.title)}</div><div class="st-sub-sub">${esc(meta.sub)}</div></div></div>
       <div class="st-sub-body">${bodies[sec] || ''}</div>`;
@@ -3544,6 +3550,20 @@ window.addEventListener('appinstalled', () => {
       openSettingSection('notif');
       showToast('Notifikasi seri diaktifkan lagi', 1800);
     }));
+    root.querySelectorAll('[data-badgepick]').forEach(b => b.addEventListener('click', () => {
+      const id = b.dataset.badgepick;
+      const on = !b.classList.contains('on');
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-checked', String(on));
+      const u2 = (auth && auth.user) || null; const ow2 = !!(u2 && u2.email === 'dknimelol@gmail.com'); const sx = pfStats(); const cx = { ...sx, pts: auraInfo(sx).pts };
+      let cur = shownBadgeIds(ow2, cx);
+      cur = on ? [...new Set([...cur, id])] : cur.filter(x => x !== id);
+      const order = ALL_BADGES().map(x => x.id);
+      cur.sort((a, c) => order.indexOf(a) - order.indexOf(c));
+      try { localStorage.setItem('kz_badge_pick', JSON.stringify(cur)); } catch { }
+    }));
+    const bAuto = document.getElementById('st-badge-auto');
+    if (bAuto) bAuto.onclick = () => { try { localStorage.removeItem('kz_badge_pick'); } catch { } openSettingSection('lencana'); showToast('Lencana diatur otomatis (tertinggi)', 1800); };
     root.querySelectorAll('[data-genre]').forEach(b => b.addEventListener('click', () => {
       const g = b.dataset.genre;
       let cur = parse('kz_taste', []);
@@ -3554,6 +3574,37 @@ window.addEventListener('appinstalled', () => {
       if (c) c.textContent = `${cur.length} genre dipilih`;
     }));
   }
+  /* ─── Seni vektor lencana (digambar khusus) + aturan tampil ─── */
+  const wingedTarget = (letter) => `<path fill-opacity=".35" d="M5.2 8.2 2.2 6.4l1.2 2.4-1.3 1.3 3.2 2a10.5 10.5 0 0 1-.1-3.9z"/><path fill-opacity=".35" d="M18.8 8.2l3-1.8-1.2 2.4 1.3 1.3-3.2 2a10.5 10.5 0 0 0 .1-3.9z"/><path fill-rule="evenodd" d="M12 5.2a6.8 6.8 0 1 0 0 13.6 6.8 6.8 0 0 0 0-13.6zm0 2.3a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9z"/><text x="12" y="15.4" text-anchor="middle" font-size="7.5" font-weight="800">${letter}</text>`;
+  const bookArt = (num, star) => `<path fill-opacity=".35" d="M12 5.8C10.2 4.4 7.6 3.9 4.5 4.3v13.9c3.1-.4 5.7.1 7.5 1.5 1.8-1.4 4.4-1.9 7.5-1.5V4.3c-3.1-.4-5.7.1-7.5 1.5z"/><path fill-opacity=".5" d="M11.55 5.8h.9v13.9h-.9z"/>${num ? `<text x="15.8" y="14.4" text-anchor="middle" font-size="6.8" font-weight="800">${num}</text>` : ''}${star ? '<path d="M15.8 8.4l.95 1.95 2.15.3-1.55 1.5.35 2.15-1.9-1-1.9 1 .35-2.15-1.55-1.5 2.15-.3z"/>' : ''}`;
+  const compassArt = (letter) => `<path d="M12 2.5l2.3 7.2 7.2 2.3-7.2 2.3L12 21.5l-2.3-7.2L2.5 12l7.2-2.3z"/><path fill-opacity=".4" d="M12 7.2l1.3 3.5 3.5 1.3-3.5 1.3L12 16.8l-1.3-3.5L7.2 12l3.5-1.3z"/><text x="12" y="14.4" text-anchor="middle" font-size="5.8" font-weight="800">${letter}</text>`;
+  const BADGE_ART = {
+    'h-e': wingedTarget('E'), 'h-d': wingedTarget('D'), 'h-c': wingedTarget('C'), 'h-b': wingedTarget('B'), 'h-a': wingedTarget('A'), 'h-s': wingedTarget('S'),
+    'lib-10': bookArt('V'), 'lib-50': bookArt('I'), 'lib-150': bookArt('II'), 'lib-500': bookArt('III'), 'lib-1000': bookArt('IV'),
+    'adv-10': compassArt('F'), 'adv-50': compassArt('C'), 'adv-100': compassArt('B'), 'adv-500': compassArt('A'), 'adv-1000': compassArt('S'),
+    'ch-100': '<path fill-opacity=".3" d="M7.5 3.5H19v14H7.5A1.5 1.5 0 0 0 6 19V5A1.5 1.5 0 0 1 7.5 3.5z"/><path fill-opacity=".55" d="M5 5.8A1.3 1.3 0 0 1 6.3 4.5h.4v13.4h-.4A1.3 1.3 0 0 0 5 19.2z"/><path d="M10 8h5.5M10 11h5.5M10 14h3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/>',
+    'ch-500': '<path d="M12 4.2l1.95 3.95 4.35.6-3.15 3.05.75 4.3L12 14.05l-3.9 2.05.75-4.3-3.15-3.05 4.35-.6z"/><path d="M5.4 19.6A9.2 9.2 0 0 1 3.5 9.6M18.6 19.6a9.2 9.2 0 0 0 1.9-10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" fill="none"/><circle cx="5" cy="16.4" r="1.15" fill-opacity=".55"/><circle cx="19" cy="16.4" r="1.15" fill-opacity=".55"/><circle cx="4.1" cy="12.7" r="1.15" fill-opacity=".55"/><circle cx="19.9" cy="12.7" r="1.15" fill-opacity=".55"/>',
+    'first-read': '<g stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"><path d="M12 2.8v2.8M4.7 5.5l2 2M19.3 5.5l-2 2M2.8 12h2.8M18.4 12h2.8"/></g><path d="M6.8 15.8a5.2 5.2 0 0 1 10.4 0z"/><path d="M4 19.4h16M6.5 21.6h11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/>',
+    'first-bm': '<g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"><path d="M12 3.5v17M5.1 7.7l13.8 8.6M18.9 7.7L5.1 16.3M12 3.5 10 5.5M12 3.5l2 2M12 20.5l-2-2M12 20.5l2-2"/></g><circle cx="12" cy="12" r="2.1"/>',
+    'sp-streak': '<path d="M12 2.8s5.9 4.9 5.9 9.9a5.9 5.9 0 0 1-11.8 0c0-1.9.8-3.3 1.9-4.6.5 1 1.2 1.8 2.2 2.2-.2-2.9.5-6.1 1.8-8.5z"/><path fill-opacity=".45" d="M12 12.6c1.15 1.25 2 2.3 2 3.55a2 2 0 1 1-4 0c0-1.25.85-2.3 2-3.55z"/>',
+    'sp-manhwa': '<rect x="7" y="2.8" width="10" height="18.4" rx="2.6" fill-opacity=".35"/><path d="M12 7.6l2.6 2.9h-1.8v4.2h-1.6v-4.2H9.4z"/><circle cx="12" cy="18.4" r="1.05"/>',
+    'sp-manga': bookArt('', true),
+    'sp-manhua': '<path fill-opacity=".4" d="M12 20.6 4.1 9.6a9.6 9.6 0 0 1 15.8 0z"/><g stroke="currentColor" stroke-width="1.3" fill="none"><path d="M12 20.6 6.7 8.3M12 20.6V6.7M12 20.6l5.3-12.3"/></g><circle cx="12" cy="20.4" r="1.35"/>',
+    'owner': '<path fill-rule="evenodd" d="M12 2.8l7.5 2.7v6c0 4.8-3.2 8-7.5 9.7-4.3-1.7-7.5-4.9-7.5-9.7v-6zm0 5l1.55 3.1 3.4.5-2.45 2.4.55 3.4-3.05-1.6-3.05 1.6.55-3.4-2.45-2.4 3.4-.5z"/>',
+    'king': '<path fill-rule="evenodd" d="M3.2 8.2l4.1 3.4L12 5.4l4.7 6.2 4.1-3.4-1.7 9.3H4.9zm8.8 3.3a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5zM6.9 12.5a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6zm10.2 0a1.3 1.3 0 1 0 0 2.6 1.3 1.3 0 0 0 0-2.6z"/><path d="M4.9 19.5h14.2v1.9H4.9z"/>',
+  };
+  function badgeArt(b) { const a = BADGE_ART[b.id]; return a ? `<svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${a}</svg>` : ico(b.icon); }
+  const BADGE_SERIES = new Set(['Hunter', 'Librarian', 'Adventurer', 'Pembaca']);
+  const ALL_BADGES = () => [...SPECIAL_BADGES, ...BADGES];
+  function earnedBadges(isOwner, bctx) { return isOwner ? BADGES.slice() : BADGES.filter(b => b.test(bctx)); }
+  function defaultBadgeIds(isOwner, bctx) {
+    const earned = earnedBadges(isOwner, bctx); const best = {}; const seen = new Set(); const ids = [];
+    earned.forEach(b => { if (BADGE_SERIES.has(b.group)) best[b.group] = b.id; });
+    earned.forEach(b => { if (BADGE_SERIES.has(b.group)) { if (best[b.group] === b.id && !seen.has(b.group)) { seen.add(b.group); ids.push(b.id); } } else ids.push(b.id); });
+    return [...(isOwner ? SPECIAL_BADGES.map(b => b.id) : []), ...ids];
+  }
+  function shownBadgeIds(isOwner, bctx) { const p = parse('kz_badge_pick', null); return Array.isArray(p) ? p : defaultBadgeIds(isOwner, bctx); }
+
   /* ─── Halaman Aura & Lencana ─── */
   let auraFilter = 'all';
   function renderAuraPage() {
@@ -3571,7 +3622,7 @@ window.addEventListener('appinstalled', () => {
     const GROUPS = ['Hunter', 'Librarian', 'Adventurer', 'Pembaca', 'Pertama Kali', 'Spesial'];
     const visible = BADGES.filter(b => auraFilter === 'all' ? true : auraFilter === 'mine' ? isEarned(b) : b.tier === auraFilter);
     const tile = b => { const got = isEarned(b); const box = TIER_BOX[b.tier]; return `<div class="au-badge ${got ? 'got' : 'lock'} t-${b.tier.toLowerCase()}" data-aubadge="${b.id}" role="button" tabindex="0">
-      <span class="au-badge-ic" style="background:linear-gradient(135deg,${box[0]},${box[1]})${TIER_DARK_GLYPH[b.tier] ? ';color:#171205' : ''}">${ico(b.icon)}</span>
+      <span class="au-badge-ic" style="background:linear-gradient(135deg,${box[0]},${box[1]})${TIER_DARK_GLYPH[b.tier] ? ';color:#171205' : ''}">${badgeArt(b)}</span>
       <span class="au-badge-name">${esc(b.name)}</span>
       <span class="au-badge-tier" style="color:${TIER_COLORS[b.tier]}">${esc(b.tier)}</span>
       <span class="au-badge-desc">${esc(b.desc)}</span>
@@ -3610,7 +3661,7 @@ window.addEventListener('appinstalled', () => {
     ov.className = 'pf-modal-ov';
     ov.id = 'au-dlg';
     ov.innerHTML = `<div class="pf-modal au-dlg">
-      <div class="au-dlg-ic" style="background:linear-gradient(135deg,${box[0]},${box[1]})${TIER_DARK_GLYPH[b.tier] ? ';color:#171205' : ''}">${ico(b.icon)}</div>
+      <div class="au-dlg-ic" style="background:linear-gradient(135deg,${box[0]},${box[1]})${TIER_DARK_GLYPH[b.tier] ? ';color:#171205' : ''}">${badgeArt(b)}</div>
       <div class="au-dlg-name">${esc(b.name)}</div>
       <div class="au-dlg-tier" style="color:${TIER_COLORS[b.tier]}">${esc(b.tier)}</div>
       <div class="au-dlg-status">${got ? 'Sudah didapat' : 'Belum didapat'}</div>
