@@ -2082,6 +2082,17 @@ $('q').addEventListener('focus', () => {
   if ($('q').value.trim().length >= 2) $('search-drop').classList.add('open');
 });
 
+// Di dalam aplikasi Android (WebView), ketukan pada area kolom pencarian
+// kadang tidak meneruskan fokus ke input sehingga keyboard tidak muncul
+// pada pencarian berikutnya — fokuskan eksplisit dari wadahnya, dan tandai
+// mode aplikasi supaya CSS bisa mematikan backdrop-filter (pemicu bug IME
+// WebView yang dikenal) di navbar.
+if (/KomikZoneAndroid/.test(navigator.userAgent)) document.documentElement.classList.add('in-app');
+$('nav-search')?.addEventListener('click', e => {
+  if (e.target.closest('.search-drop')) return;
+  if (document.activeElement !== $('q')) $('q').focus();
+});
+
 document.addEventListener('click', e => {
   if (!e.target.closest('.nav-search')) $('search-drop').classList.remove('open');
 });
