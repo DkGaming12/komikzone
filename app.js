@@ -152,6 +152,7 @@ function routeFromPath() {
   if (p === '/jadwal') return navigate('schedule');
   if (p === '/profil') return navigate('profile');
   if (p === '/pengaturan') return navigate('settings');
+  if (p === '/aura') return navigate('aura');
   let m;
   if ((m = p.match(/^\/genre\/([^/]+)$/))) return loadGenre(m[1], m[1].replace(/-/g, ' '), 1);
   if ((m = p.match(/^\/manga\/([^/]+)$/))) return openDetail(m[1]);

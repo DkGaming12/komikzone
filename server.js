@@ -764,6 +764,7 @@ app.get('/api/manga/:slug', async (req, res) => {
     });
   } catch (e) {
     console.error('/api/manga/:slug error:', e.message);
+    if (/HTTP 404/.test(e.message)) return res.status(404).json({ error: 'Komik tidak ditemukan.' });
     res.status(502).json({ error: 'Gagal memuat detail komik.' });
   }
 });
