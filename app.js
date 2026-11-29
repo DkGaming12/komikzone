@@ -1223,6 +1223,7 @@ async function buildGenreTiles() {
 }
 
 async function loadGenre(slug, name, pg = 1) {
+  gSlug = slug; gName = name;
   navigate('genreview');
   setUrl(`/genre/${slug}`, `Genre ${name}`);
   const ht = $('genre-view-title');
