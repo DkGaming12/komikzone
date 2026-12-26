@@ -44,6 +44,10 @@
     {
       "src": "15e1dda0ff083cb2687d3120aa741173.txt",
       "use": "@vercel/static"
+    },
+    {
+      "src": "google051c17d4e450616f.html",
+      "use": "@vercel/static"
     }
   ],
   "routes": [
@@ -58,6 +62,10 @@
     {
       "src": "/sitemap.xml",
       "dest": "/server.js"
+    },
+    {
+      "src": "/google051c17d4e450616f.html",
+      "dest": "/google051c17d4e450616f.html"
     },
     {
       "src": "/15e1dda0ff083cb2687d3120aa741173.txt",
