@@ -996,26 +996,37 @@ async function serveWithDynamicSEO(req, res, title, description, image) {
   title = escHtml(title);
   description = escHtml(description);
   image = escHtml(image);
+  // Canonical + og:url must point at THIS page, not the homepage —
+  // otherwise Google treats every title page as a homepage duplicate
+  // and refuses to index them individually (found 26 Dec 2026).
+  const pageUrl = escHtml(SITE + req.path);
   try {
     if (!_indexHtml) {
       _indexHtml = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf-8');
     }
     let html = _indexHtml;
+    html = html.replace(/<link rel="canonical" href="[^"]*"/, `<link rel="canonical" href="${pageUrl}"`);
+    html = html.replace(/<meta property="og:url" content="[^"]*"/, `<meta property="og:url" content="${pageUrl}"`);
+    html = html.replace(/<meta property="og:type" content="[^"]*"/, '<meta property="og:type" content="article"');
     if (title) {
       html = html.replace(/<title>.*<\/title>/, `<title>${title} - KomikZone</title>`);
       html = html.replace(/<meta property="og:title" content="[^"]*"/, `<meta property="og:title" content="${title}"`);
       html = html.replace(/<meta name="twitter:title" content="[^"]*"/, `<meta name="twitter:title" content="${title}"`);
     }
     if (description) {
-      html = html.replace(/<meta name="description" content="[^"]*"/, `<meta name="description" content="${description}"`);
-      html = html.replace(/<meta property="og:description" content="[^"]*"/, `<meta property="og:description" content="${description}"`);
-      html = html.replace(/<meta name="twitter:description" content="[^"]*"/, `<meta name="twitter:description" content="${description}"`);
+      // index.html writes these meta tags across two lines
+      // (<meta name="description"\n content="...">), so the pattern
+      // must tolerate whitespace/newlines between attributes.
+      html = html.replace(/<meta name="description"\s+content="[^"]*"/, `<meta name="description" content="${description}"`);
+      html = html.replace(/<meta property="og:description"\s+content="[^"]*"/, `<meta property="og:description" content="${description}"`);
+      html = html.replace(/<meta name="twitter:description"\s+content="[^"]*"/, `<meta name="twitter:description" content="${description}"`);
     }
     if (image) {
       html = html.replace(/<meta property="og:image" content="[^"]*"/, `<meta property="og:image" content="${image}"`);
       html = html.replace(/<meta name="twitter:image" content="[^"]*"/, `<meta name="twitter:image" content="${image}"`);
     }
-    res.send(html);
+    res.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    res.type('html').send(html);
   } catch (e) {
     res.sendFile(path.join(__dirname, 'index.html'));
   }
@@ -1043,32 +1054,60 @@ app.get('/privacy', (req, res) => res.redirect(301, '/privasi'));
 
 /* ── SPA fallback with Dynamic SEO for sharing ── */
 app.get('/manga/:slug', async (req, res) => {
+  const slug = req.params.slug;
   try {
-    const slug = req.params.slug;
-    const r = await getJSON(`/manga/detail/${slug}`, 300_000).catch(() => null);
-    if (r && r.data) {
-      const m = r.data;
-      const title = m.title || '';
-      const desc = m.description ? m.description.substring(0, 150) + '...' : '';
+    const r = await getJSON(`/manga/detail/${slug}`, 300_000, { timeout: 8000, retries: 0 });
+    const m = r?.data;
+    if (m && m.title) {
+      const desc = m.description
+        ? m.description.replace(/\s+/g, ' ').trim().substring(0, 150) + '...'
+        : `Baca ${m.title} Bahasa Indonesia online gratis di KomikZone. Update chapter terbaru setiap hari.`;
       const img = m.cover_portrait_url || m.cover_image_url || '';
-      return serveWithDynamicSEO(req, res, `Baca ${title}`, desc, img);
+      return serveWithDynamicSEO(req, res, `Baca ${m.title}`, desc, img);
     }
-  } catch(e) {}
-  res.sendFile(path.join(__dirname, 'index.html'));
+    // Upstream answered but has no such title: a real 404 (with the SPA
+    // shell as body so a human still lands on the app), not a soft-404
+    // homepage duplicate that Google would index.
+    return res.status(404).sendFile(path.join(__dirname, 'index.html'));
+  } catch (e) {
+    if (/HTTP 404/.test(e.message)) {
+      return res.status(404).sendFile(path.join(__dirname, 'index.html'));
+    }
+    // Upstream hiccup: serve the shell with 200 so readers are not
+    // blocked; the client fetches the detail itself.
+    return res.sendFile(path.join(__dirname, 'index.html'));
+  }
 });
 
 app.get('/chapter/:slug', async (req, res) => {
+  const slug = req.params.slug;
   try {
-    const slug = req.params.slug;
-    const r = await getJSON(`/chapter/detail/${slug}`, 300_000).catch(() => null);
-    if (r && r.data && r.data.chapter) {
-      const d = r.data;
-      // We don't have manga title immediately unless we fetch manga detail, 
-      // but we can just use Chapter Number.
-      return serveWithDynamicSEO(req, res, `Chapter ${d.chapter_number} - KomikZone`, `Baca Chapter ${d.chapter_number} Bahasa Indonesia`, '');
+    const r = await getJSON(`/chapter/detail/${slug}`, 300_000, { timeout: 8000, retries: 0 });
+    const d = r?.data;
+    if (d && d.chapter) {
+      // Fetch the parent series so the chapter page carries its title
+      // and cover instead of a generic "Chapter N".
+      const detailR = d.manga_id
+        ? await getJSON(`/manga/detail/${d.manga_id}`, 300_000, { timeout: 6000, retries: 0 }).catch(() => null)
+        : null;
+      const md = detailR?.data;
+      const mangaTitle = md?.title || '';
+      const title = mangaTitle
+        ? `Baca ${mangaTitle} Chapter ${d.chapter_number}`
+        : `Chapter ${d.chapter_number}`;
+      const desc = mangaTitle
+        ? `Baca ${mangaTitle} Chapter ${d.chapter_number} Bahasa Indonesia online gratis di KomikZone.`
+        : `Baca Chapter ${d.chapter_number} Bahasa Indonesia online gratis di KomikZone.`;
+      const img = md ? (md.cover_portrait_url || md.cover_image_url || '') : '';
+      return serveWithDynamicSEO(req, res, title, desc, img);
     }
-  } catch(e) {}
-  res.sendFile(path.join(__dirname, 'index.html'));
+    return res.status(404).sendFile(path.join(__dirname, 'index.html'));
+  } catch (e) {
+    if (/HTTP 404/.test(e.message)) {
+      return res.status(404).sendFile(path.join(__dirname, 'index.html'));
+    }
+    return res.sendFile(path.join(__dirname, 'index.html'));
+  }
 });
 
 /* ── Akun Google + Sinkronisasi (27 Nov 2026) ──────────────────────────

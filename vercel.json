@@ -3,7 +3,12 @@
   "builds": [
     {
       "src": "server.js",
-      "use": "@vercel/node"
+      "use": "@vercel/node",
+      "config": {
+        "includeFiles": [
+          "index.html"
+        ]
+      }
     },
     {
       "src": "index.html",
@@ -78,6 +83,26 @@
     {
       "src": "/privacy",
       "dest": "/server.js"
+    },
+    {
+      "src": "/manga/(.*)",
+      "dest": "/server.js",
+      "headers": {
+        "Content-Security-Policy": "default-src 'self'; base-uri 'self'; font-src 'self' https://fonts.gstatic.com; form-action 'self'; frame-ancestors 'none'; img-src 'self' data: https://cdn.shinigami.gg https://assets.shngm.id https://api.shngm.io https://*.shinigami.asia https://*.googleusercontent.com; object-src 'none'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; connect-src 'self' https://api.shinigami.io https://accounts.google.com; frame-src https://accounts.google.com; upgrade-insecure-requests",
+        "X-Frame-Options": "SAMEORIGIN",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer"
+      }
+    },
+    {
+      "src": "/chapter/(.*)",
+      "dest": "/server.js",
+      "headers": {
+        "Content-Security-Policy": "default-src 'self'; base-uri 'self'; font-src 'self' https://fonts.gstatic.com; form-action 'self'; frame-ancestors 'none'; img-src 'self' data: https://cdn.shinigami.gg https://assets.shngm.id https://api.shngm.io https://*.shinigami.asia https://*.googleusercontent.com; object-src 'none'; script-src 'self' 'unsafe-inline' https://www.googletagmanager.com https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com; connect-src 'self' https://api.shinigami.io https://accounts.google.com; frame-src https://accounts.google.com; upgrade-insecure-requests",
+        "X-Frame-Options": "SAMEORIGIN",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer"
+      }
     },
     {
       "src": "/(explore|top|all-series|genre|bookmark|jadwal|manga|chapter|profil|pengaturan|aura|p)(/[^.]*)?$",
