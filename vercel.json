@@ -40,6 +40,10 @@
     {
       "src": "icon-512.png",
       "use": "@vercel/static"
+    },
+    {
+      "src": "15e1dda0ff083cb2687d3120aa741173.txt",
+      "use": "@vercel/static"
     }
   ],
   "routes": [
@@ -54,6 +58,10 @@
     {
       "src": "/sitemap.xml",
       "dest": "/server.js"
+    },
+    {
+      "src": "/15e1dda0ff083cb2687d3120aa741173.txt",
+      "dest": "/15e1dda0ff083cb2687d3120aa741173.txt"
     },
     {
       "src": "/privasi",
