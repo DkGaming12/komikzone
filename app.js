@@ -2932,6 +2932,30 @@ window.addEventListener('appinstalled', () => {
 
   let auth = null;
   try { auth = JSON.parse(rawGet('kz_auth')); } catch { auth = null; }
+
+  /* Jembatan login antar-domain: origin www.komikzone.web.id belum
+     diizinkan di Google Cloud Console untuk client ID ini, jadi tombol
+     di domain utama mengantar ke komik-zone.vercel.app (origin yang
+     sudah diizinkan); sesudah login, sesi dikembalikan lewat fragment
+     #kztoken= dan langsung dibersihkan dari URL. */
+  const KZ_RETURN_HOSTS = ['www.komikzone.web.id', 'komikzone.web.id'];
+  try {
+    const hash = new URLSearchParams(location.hash.replace(/^#/, ''));
+    const ret = hash.get('kzlogin');
+    if (ret && KZ_RETURN_HOSTS.includes(new URL(ret).hostname)) {
+      sessionStorage.setItem('kz_login_return', ret);
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+    const packed = hash.get('kztoken');
+    if (packed && KZ_RETURN_HOSTS.includes(location.hostname)) {
+      const parsed = JSON.parse(decodeURIComponent(escape(atob(packed.replace(/-/g, '+').replace(/_/g, '/')))));
+      if (parsed && parsed.token && parsed.user) {
+        auth = parsed;
+        rawSet('kz_auth', JSON.stringify(auth));
+      }
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+  } catch { }
   let syncTimer = null;
   let syncStatus = '';
 
@@ -3073,6 +3097,15 @@ window.addEventListener('appinstalled', () => {
       if (!r.ok || !j.token) { showToast('Login Google gagal, coba lagi ya', 2600); return; }
       auth = { token: j.token, user: j.user };
       rawSet('kz_auth', JSON.stringify(auth));
+      try {
+        const ret = sessionStorage.getItem('kz_login_return');
+        if (ret && KZ_RETURN_HOSTS.includes(new URL(ret).hostname) && new URL(ret).hostname !== location.hostname) {
+          sessionStorage.removeItem('kz_login_return');
+          const packed = btoa(unescape(encodeURIComponent(JSON.stringify(auth)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+          location.href = ret.replace(/\/$/, '') + '/profil#kztoken=' + packed;
+          return;
+        }
+      } catch { }
       renderAccount();
       showToast('Login berhasil — Library & riwayatmu sekarang tersinkron', 2800);
       await pullMergePush();
@@ -3164,8 +3197,18 @@ window.addEventListener('appinstalled', () => {
       return;
     }
     try {
-      const cfg = await getAuthConfig();
+      const resolved = await resolveAuth();
+      const cfg = resolved.cfg;
       if (!cfg.enabled || !cfg.clientId) { const card = holder.closest('.kz-acc-card, .pf-guest-card'); if (card) card.style.display = 'none'; return; }
+      if (resolved.base === AUTH_FALLBACK && KZ_RETURN_HOSTS.includes(location.hostname)) {
+        const btn = document.createElement('button');
+        btn.className = 'kz-acc-btn';
+        btn.textContent = 'Masuk / Daftar dengan Google';
+        btn.onclick = () => { location.href = AUTH_FALLBACK + '/profil#kzlogin=' + encodeURIComponent(location.origin); };
+        holder.innerHTML = '';
+        holder.appendChild(btn);
+        return;
+      }
       await ensureGis(cfg.clientId);
       holder.innerHTML = '';
       google.accounts.id.renderButton(holder, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'signin_with' });
