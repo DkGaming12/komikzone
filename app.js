@@ -2937,6 +2937,30 @@ window.addEventListener('appinstalled', () => {
 
   const apiBase = () => (typeof PROXY !== 'undefined' ? PROXY : '');
 
+  /* Domain utama (www.komikzone.web.id) dilayani proyek Vercel tanpa env
+     auth (GOOGLE_CLIENT_ID/SESSION_SECRET/DATABASE_URL kosong) sehingga
+     /api/auth/config di sana enabled:false dan tombol login hilang.
+     Env lengkap ada di proyek komik-zone.vercel.app, jadi auth+sync
+     diarahkan ke sana bila same-origin tidak aktif (CORS server terbuka). */
+  const AUTH_FALLBACK = 'https://komik-zone.vercel.app';
+  let authBasePromise = null;
+  function resolveAuth() {
+    if (!authBasePromise) {
+      authBasePromise = (async () => {
+        try {
+          const j = await (await fetch(`${apiBase()}/api/auth/config`)).json();
+          if (j && j.enabled && j.clientId) return { base: apiBase(), cfg: j };
+        } catch { }
+        try {
+          const j = await (await fetch(`${AUTH_FALLBACK}/api/auth/config`)).json();
+          if (j && j.enabled && j.clientId) return { base: AUTH_FALLBACK, cfg: j };
+        } catch { }
+        return { base: apiBase(), cfg: { enabled: false } };
+      })();
+    }
+    return authBasePromise;
+  }
+
   function collectLocal() {
     return {
       bookmarks: parse('kz_bookmarks', []),
@@ -2993,7 +3017,7 @@ window.addEventListener('appinstalled', () => {
   async function pushSync() {
     if (!auth || !auth.token) return;
     try {
-      const r = await fetch(`${apiBase()}/api/sync`, {
+      const r = await fetch(`${(await resolveAuth()).base}/api/sync`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + auth.token },
         body: JSON.stringify({ data: collectLocal() }),
@@ -3021,7 +3045,7 @@ window.addEventListener('appinstalled', () => {
   async function pullMergePush() {
     if (!auth || !auth.token) return;
     try {
-      const r = await fetch(`${apiBase()}/api/sync`, { headers: { 'Authorization': 'Bearer ' + auth.token } });
+      const r = await fetch(`${(await resolveAuth()).base}/api/sync`, { headers: { 'Authorization': 'Bearer ' + auth.token } });
       if (r.status === 401) { doLogout(true); return; }
       if (r.ok) {
         const j = await r.json();
@@ -3040,7 +3064,7 @@ window.addEventListener('appinstalled', () => {
 
   async function handleGoogleCredential(idToken) {
     try {
-      const r = await fetch(`${apiBase()}/api/auth/google`, {
+      const r = await fetch(`${(await resolveAuth()).base}/api/auth/google`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ credential: idToken }),
@@ -3089,7 +3113,7 @@ window.addEventListener('appinstalled', () => {
       if (btn) btn.onclick = () => doLogout(false);
     } else {
       box.innerHTML = `<div class="kz-acc-card">
-        <div class="kz-acc-note"><strong>Masuk dengan Google</strong> biar Library & riwayat bacamu tersimpan di akun — ganti HP pun tetap aman.</div>
+        <div class="kz-acc-note"><strong>Masuk / Daftar dengan Google</strong> biar Library & riwayat bacamu tersimpan di akun — ganti HP pun tetap aman. Belum punya akun? Masuk pertama kali otomatis mendaftarkan akunmu.</div>
         <span id="kz-google-btn"></span>
       </div>`;
       initGoogleButton(document.getElementById('kz-google-btn'));
@@ -3100,7 +3124,7 @@ window.addEventListener('appinstalled', () => {
   let gisReadyPromise = null;
   let cfgPromise = null;
   function getAuthConfig() {
-    if (!cfgPromise) cfgPromise = fetch(`${apiBase()}/api/auth/config`).then(r => r.json()).catch(() => ({ enabled: false }));
+    if (!cfgPromise) cfgPromise = resolveAuth().then(a => a.cfg);
     return cfgPromise;
   }
   function ensureGis(clientId) {
@@ -3309,7 +3333,7 @@ window.addEventListener('appinstalled', () => {
       root.innerHTML = `<div class="pf-guest-card">
         <div class="pf-guest-ava">${ico(P_USER)}</div>
         <div class="pf-guest-title">Halo, Pembaca!</div>
-        <p class="pf-guest-sub">Masuk dengan Google buat punya profil sendiri — Library, riwayat baca, Aura & lencanamu tersimpan di akun dan ikut ke semua perangkat.</p>
+        <p class="pf-guest-sub">Masuk / Daftar dengan Google buat punya profil sendiri — Library, riwayat baca, Aura & lencanamu tersimpan di akun dan ikut ke semua perangkat. Belum punya akun? Masuk pertama kali otomatis mendaftarkan akunmu, tanpa formulir tambahan.</p>
         <span id="kz-google-btn-pf"></span>
         <button class="pf-btn ghost" id="pf-guest-settings">${ico(P_GEAR)} Pengaturan</button>
       </div>
